@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>值日表 · 高一（11）班</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%B9%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#5b7cfa">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
+  <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <style>
+    .duty-wrap { max-width: 860px; margin: 0 auto; }
+    /* 顶部提示条 */
+    .duty-banner {
+      background: linear-gradient(135deg, rgba(91,124,250,.14), rgba(143,111,240,.1));
+      border: 1px solid #c8d5fb; border-radius: 18px; padding: 18px 22px; text-align: center;
+      box-shadow: var(--shadow); margin-bottom: 20px;
+    }
+    html[data-theme="dark"] .duty-banner { background: #1a2233; border-color: #2c4a7a; }
+    .duty-banner .b-label { font-size: 13px; color: var(--muted); }
+    .duty-banner .b-main { font-size: 22px; font-weight: 900; margin-top: 6px; letter-spacing: 1px; }
+    .duty-banner .b-jobs { margin-top: 4px; font-size: 13px; color: var(--muted); }
+
+    /* 值日表格 */
+    .duty-table {
+      width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .duty-table th, .duty-table td {
+      padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: center; vertical-align: middle;
+    }
+    .duty-table tr:last-child th, .duty-table tr:last-child td { border-bottom: none; }
+    .duty-table thead th {
+      background: #f2f5fc; font-weight: 800; font-size: 14px; color: var(--muted); letter-spacing: .5px;
+    }
+    html[data-theme="dark"] .duty-table thead th { background: #232c40; }
+    .duty-table tbody th {
+      font-weight: 800; font-size: 15px; color: var(--text); background: #fafbfe; width: 76px; white-space: nowrap;
+    }
+    html[data-theme="dark"] .duty-table tbody th { background: #1a2130; }
+    .duty-table td { color: var(--text); line-height: 1.7; }
+    .duty-table td .empty { color: #b6bdcb; font-style: italic; font-size: 13px; }
+    /* 格内分工行 */
+    .duty-table .c-jobs { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+    .duty-table .c-job { font-size: 12.5px; color: var(--muted); }
+    .duty-table .c-job b { color: var(--primary); font-weight: 700; }
+
+    /* 高亮：今天所在行 + 本周（单/双周）列 + 交叉格 */
+    .duty-table thead th.col-now { background: linear-gradient(120deg, var(--primary), var(--primary-deep)); color: #fff; }
+    .duty-table tbody tr.row-now th { background: linear-gradient(120deg, var(--primary), var(--primary-deep)); color: #fff; }
+    .duty-table td.cell-now {
+      background: linear-gradient(135deg, rgba(91,124,250,.2), rgba(143,111,240,.14));
+      font-weight: 800; color: var(--primary-deep); position: relative;
+    }
+    html[data-theme="dark"] .duty-table td.cell-now { color: #a9bcff; }
+    .duty-table td.cell-now::after {
+      content: "今天"; position: absolute; top: 4px; right: 8px;
+      font-size: 10px; font-weight: 700; color: #fff; background: var(--primary);
+      padding: 1px 8px; border-radius: 10px;
+    }
+    /* 编辑态 */
+    .duty-table.editing td { padding: 8px 10px; }
+    .duty-table.editing input {
+      width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 13px; background: #fff; color: var(--text); text-align: center; box-sizing: border-box;
+    }
+    html[data-theme="dark"] .duty-table.editing input { background: #1c2333; border-color: #35405c; }
+    .d-jobs { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+    .d-job { display: flex; gap: 4px; align-items: center; }
+    .d-job input { text-align: center !important; }
+    .d-job .j-t { flex: 1.2; }
+    .d-job .j-w { flex: 1; }
+    .d-job .j-x {
+      flex: 0 0 22px; width: 22px; height: 26px; border: none; border-radius: 6px; cursor: pointer;
+      background: #fde8eb; color: var(--danger); font-size: 14px; font-weight: 800; line-height: 1; padding: 0;
+    }
+    html[data-theme="dark"] .d-job .j-x { background: #3a2330; }
+    .d-jobadd { margin-top: 5px; }
+    .d-jobadd button {
+      border: 1px dashed var(--border); background: transparent; color: var(--muted); cursor: pointer;
+      border-radius: 8px; font-size: 12px; padding: 3px 10px;
+    }
+    .d-jobadd button:hover { color: var(--primary); border-color: var(--primary); }
+    .duty-note { color: var(--muted); font-size: 12px; text-align: center; margin-top: 14px; }
+    .empty-box { background: rgba(255,255,255,.6); border: 1px dashed var(--border); border-radius: 16px; padding: 40px; text-align: center; color: var(--muted); max-width: 780px; margin: 0 auto; }
+    html[data-theme="dark"] .empty-box { background: rgba(30,37,52,.6); }
+
+    /* 分工模板弹层 */
+    .tpl-mask {
+      position: fixed; inset: 0; background: rgba(15,20,32,.45); z-index: 90;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .tpl-box {
+      background: var(--card); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      width: min(420px, 100%); padding: 22px; max-height: 80vh; overflow: auto;
+    }
+    .tpl-box h3 { margin: 0 0 12px; font-size: 17px; }
+    .tpl-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tpl-item {
+      display: flex; align-items: center; gap: 6px; background: var(--primary-soft, #eef2ff);
+      border-radius: 20px; padding: 5px 8px 5px 14px; font-size: 13px; font-weight: 600;
+    }
+    .tpl-item button {
+      border: none; background: transparent; cursor: pointer; color: var(--muted);
+      font-size: 13px; line-height: 1; padding: 2px 4px; border-radius: 50%;
+    }
+    .tpl-item button:hover { color: var(--danger); }
+    .tpl-addrow { display: flex; gap: 8px; }
+    .tpl-addrow input {
+      flex: 1; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 14px; background: #fff; color: var(--text); box-sizing: border-box;
+    }
+    html[data-theme="dark"] .tpl-addrow input { background: #1c2333; border-color: #35405c; }
+  </style>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <header class="header">
+    <div class="brand"><a href="/" style="color:inherit">← 返回主页</a></div>
+    <div class="title" style="font-size:18px">🧹 值日表</div>
+    <div class="auth-area" id="authArea"></div>
+  </header>
+
+  <main class="main duty-wrap">
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="tplBtn" hidden>🧹 分工模板</button>
+      <button class="btn btn-ghost" id="editBtn" hidden>✏️ 编辑值日表</button>
+      <button class="btn btn-primary" id="saveBtn" hidden>💾 保存</button>
+      <button class="btn btn-ghost" id="cancelBtn" hidden>取消</button>
+    </div>
+
+    <div id="banner"></div>
+    <div id="tableBox"></div>
+    <div class="duty-note" id="note"></div>
+  </main>
+
+  <datalist id="jobTpl"></datalist>
+
+  <footer class="footer">
+    <div></div>
+    <div class="power">Powered By CBs2N · <span id="version"></span></div>
+    <div></div>
+  </footer>
+
+  <script src="/js/common.js?v=v2.37"></script>
+  <script>
+    ensureThemeUI();
+    document.getElementById('version').textContent = App.VERSION;
+    const DAYS = ['', '周一', '周二', '周三', '周四', '周五'];
+    let me = null, duty = null, dutyJobs = [], editing = false;
+    let termWeek = null;   // 当前学期周次（后端按学期开学日计算）
+    let todaySchoolDay = null;   // 服务端算的"今天按周几算"（调休补课日会指向补的那天）
+
+    const pad = n => String(n).padStart(2, '0');
+    const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    // 单双周：按学期周次——第1周=单周，第2周=双周，依此类推
+    function weekParity() {
+      const w = termWeek || 1;
+      return w % 2 === 1 ? 'odd' : 'even';
+    }
+
+    function todayInfo() {
+      const now = new Date();
+      const dateStr = ymd(now);
+      // 调休补课日按"补的那一天"取值日，跟课程表保持一致；
+      // 拿不到服务端判定时退回日历星期
+      const sd = todaySchoolDay;
+      if (sd && typeof sd.dow === 'number') {
+        if (sd.kind === 'makeup') return { dateStr, dow: sd.dow, isWorkday: true, makeup: true, name: sd.name || '' };
+        if (sd.kind === 'off') return { dateStr, dow: 0, isWorkday: false, off: true, name: sd.name || '' };
+        return { dateStr, dow: sd.dow, isWorkday: sd.dow >= 1 && sd.dow <= 5, makeup: false };
+      }
+      const dow = now.getDay() === 0 ? 7 : now.getDay();
+      return { dateStr, dow, isWorkday: dow >= 1 && dow <= 5, makeup: false };
+    }
+
+    // 统一取格：{ people: '张三、李四', jobs: [{t,w}] }（兼容旧格式数组）
+    function getCell(week, day) {
+      const w = (duty && duty[week]) || {};
+      const c = w[day] !== undefined ? w[day] : w[String(day)];
+      if (Array.isArray(c)) return { jobs: [] };
+      if (!c || typeof c !== 'object') return { jobs: [] };
+      return { jobs: Array.isArray(c.jobs) ? c.jobs : [] };
+    }
+
+    function renderTplList() {
+      document.getElementById('jobTpl').innerHTML = dutyJobs.map(j => `<option value="${escapeText(j)}">`).join('');
+    }
+
+    function render() {
+      const banner = document.getElementById('banner');
+      const box = document.getElementById('tableBox');
+      const note = document.getElementById('note');
+      if (!duty) {
+        banner.innerHTML = '';
+        box.innerHTML = '<div class="empty-box">尚未设置值日表<br><span style="font-size:13px">劳动委员/管理员可点右上「编辑值日表」填写</span></div>';
+        note.textContent = '';
+        return;
+      }
+      const t = todayInfo();
+      const parity = weekParity();
+      const parityName = parity === 'odd' ? '单周' : '双周';
+      const wn = termWeek || '—';
+
+      // 顶部横幅
+      const today = t.isWorkday ? getCell(parity, t.dow) : { jobs: [] };
+      banner.innerHTML = `<div class="duty-banner">
+        <div class="b-label">${t.isWorkday
+          ? `今天是${DAYS[t.dow]}${t.makeup ? `（调休上课${t.name ? '：' + escapeText(t.name) : ''}）` : ''} · 本学期第 ${wn} 周（${parityName}）`
+          : (t.off ? `今天放假：${escapeText(t.name || '假期')}` : '今天周末不计值日') + ` · 本周为第 ${wn} 周（${parityName}）`}</div>
+        <div class="b-main">${t.isWorkday ? (today.jobs.length ? '今日值日' : '今日无值日安排') : '周末愉快 🎉'}</div>
+        ${today.jobs.length ? `<div class="b-jobs">${today.jobs.map(j => `${escapeText(j.t)}${j.w ? ' · ' + escapeText(j.w) : ''}`).join('　')}</div>` : ''}
+      </div>`;
+
+      // 表格
+      let html = `<table class="duty-table${editing ? ' editing' : ''}" id="dutyTable">
+        <thead><tr><th>星期</th>
+          <th class="${parity === 'odd' && !editing ? 'col-now' : ''}">单周</th>
+          <th class="${parity === 'even' && !editing ? 'col-now' : ''}">双周</th>
+        </tr></thead><tbody>`;
+      for (let d = 1; d <= 5; d++) {
+        const isToday = !editing && t.isWorkday && t.dow === d;
+        html += `<tr class="${isToday ? 'row-now' : ''}"><th>${DAYS[d]}</th>`;
+        for (const w of ['odd', 'even']) {
+          const cell = getCell(w, d);
+          const isNow = isToday && parity === w;
+          if (editing) {
+            html += `<td>
+              <div class="d-jobs" data-week="${w}" data-day="${d}">
+                ${cell.jobs.map(j => jobRowHtml(j.t, j.w)).join('')}
+              </div>
+              <div class="d-jobadd"><button type="button" data-week="${w}" data-day="${d}" class="j-add">＋ 分工</button></div>
+            </td>`;
+          } else {
+            html += `<td class="${isNow ? 'cell-now' : ''}">${cell.jobs.length
+              ? `<div class="c-jobs">${cell.jobs.map(j => `<span class="c-job"><b>${escapeText(j.t)}</b>${j.w ? ' ' + escapeText(j.w) : ''}</span>`).join('')}</div>`
+              : '<span class="empty">—</span>'}</td>`;
+          }
+        }
+        html += '</tr>';
+      }
+      html += '</tbody></table>';
+      box.innerHTML = html;
+      if (editing) bindEditor();
+      note.textContent = editing
+        ? '提示：一格可填多人（用「、」分隔）；「＋ 分工」可给该时段添加具体任务（如擦黑板、扫地），任务名可从模板选或直接输入。'
+        : '单双周按学期周次自动判定（第1周=单周，第2周=双周…）；「今天」所在格会自动高亮。';
+    }
+
+    function jobRowHtml(t, w) {
+      return `<div class="d-job">
+        <input class="j-t" list="jobTpl" value="${escapeText(t || '')}" placeholder="任务（如擦黑板）">
+        <input class="j-w" value="${escapeText(w || '')}" placeholder="负责人">
+        <button type="button" class="j-x" title="删除">×</button>
+      </div>`;
+    }
+
+    function bindEditor() {
+      document.querySelectorAll('#dutyTable .j-add').forEach(btn => {
+        btn.onclick = () => {
+          const box = document.querySelector(`.d-jobs[data-week="${btn.dataset.week}"][data-day="${btn.dataset.day}"]`);
+          const tmp = document.createElement('div');
+          tmp.innerHTML = jobRowHtml('', '');
+          box.appendChild(tmp.firstChild);
+          bindJobRow(tmp.firstChild);
+          tmp.firstChild.querySelector('.j-t').focus();
+        };
+      });
+      document.querySelectorAll('#dutyTable .d-job').forEach(bindJobRow);
+    }
+    function bindJobRow(row) {
+      row.querySelector('.j-x').onclick = () => row.remove();
+    }
+
+    async function load() {
+      try {
+        const r = await api('/api/duty');
+        duty = r.duty || null;
+        dutyJobs = Array.isArray(r.dutyJobs) ? r.dutyJobs : [];
+        termWeek = r.termWeek || null;
+        todaySchoolDay = r.todaySchoolDay || null;
+      } catch (e) { duty = null; termWeek = null; todaySchoolDay = null; }
+      renderTplList();
+      render();
+    }
+
+    function enterEdit() {
+      editing = true;
+      document.getElementById('editBtn').hidden = true;
+      document.getElementById('saveBtn').hidden = false;
+      document.getElementById('cancelBtn').hidden = false;
+      if (!duty) duty = { odd: {}, even: {} };
+      render();
+    }
+    function exitEdit() {
+      editing = false;
+      document.getElementById('editBtn').hidden = false;
+      document.getElementById('saveBtn').hidden = true;
+      document.getElementById('cancelBtn').hidden = true;
+      load();
+    }
+
+    async function save() {
+      const readWeek = name => {
+        const out = {};
+        for (let d = 1; d <= 5; d++) {
+          const jobs = [];
+          document.querySelectorAll(`#dutyTable .d-jobs[data-week="${name}"][data-day="${d}"] .d-job`).forEach(row => {
+            const t = row.querySelector('.j-t').value.trim();
+            const w = row.querySelector('.j-w').value.trim();
+            if (t) jobs.push({ t, w });
+          });
+          out[d] = { jobs };
+        }
+        return out;
+      };
+      try {
+        await api('/api/duty', { method: 'PUT', body: JSON.stringify({ duty: { odd: readWeek('odd'), even: readWeek('even') } }) });
+        toast('值日表已保存 ✓');
+        exitEdit();
+      } catch (e) { toast(e.message); }
+    }
+
+    /* ---- 分工模板管理 ---- */
+    function openTpl() {
+      const renderItems = () => document.getElementById('tplList').innerHTML =
+        dutyJobs.length
+          ? dutyJobs.map((j, i) => `<span class="tpl-item">${escapeText(j)}<button data-i="${i}" title="删除">×</button></span>`).join('')
+          : '<span style="color:var(--muted);font-size:13px">暂无模板项，下方添加</span>';
+      const mask = document.createElement('div');
+      mask.className = 'tpl-mask';
+      mask.innerHTML = `<div class="tpl-box">
+        <h3>🧹 分工模板 <span style="font-size:12px;color:var(--muted);font-weight:400">（编辑值日表时快速选用）</span></h3>
+        <div class="tpl-list" id="tplList"></div>
+        <div class="tpl-addrow">
+          <input id="tplNew" maxlength="12" placeholder="新任务名（如：擦黑板）">
+          <button class="btn btn-primary" id="tplAdd">添加</button>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+          <button class="btn btn-ghost" id="tplClose">关闭</button>
+          <button class="btn btn-primary" id="tplSave">💾 保存模板</button>
+        </div>
+      </div>`;
+      document.body.appendChild(mask);
+      renderItems();
+      mask.querySelector('#tplList').onclick = e => {
+        const b = e.target.closest('button[data-i]');
+        if (b) { dutyJobs.splice(+b.dataset.i, 1); renderItems(); }
+      };
+      mask.querySelector('#tplAdd').onclick = () => {
+        const inp = mask.querySelector('#tplNew');
+        const v = inp.value.trim();
+        if (!v) return;
+        if (!dutyJobs.includes(v)) dutyJobs.push(v);
+        inp.value = ''; inp.focus();
+        renderItems();
+      };
+      mask.querySelector('#tplClose').onclick = () => { mask.remove(); load(); };
+      mask.querySelector('#tplSave').onclick = async () => {
+        try {
+          const r = await api('/api/duty-jobs', { method: 'PUT', body: JSON.stringify({ jobs: dutyJobs }) });
+          dutyJobs = r.dutyJobs || dutyJobs;
+          toast('模板已保存 ✓');
+          renderTplList();
+          mask.remove();
+        } catch (e) { toast(e.message); }
+      };
+    }
+
+    (async () => {
+      try { const { user } = await api('/api/me'); me = user; } catch (_) { me = null; }
+      const area = document.getElementById('authArea');
+      if (me) {
+        area.innerHTML = `<span class="user-chip">${escapeText(me.displayName)}</span><button class="btn-ghost btn" id="out">登出</button>`;
+        document.getElementById('out').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+      } else area.innerHTML = '<a class="btn-primary btn" href="/login.html">登录</a>';
+
+      if (me && hasPerm(me, 'duty')) {
+        document.getElementById('editBtn').hidden = false;
+        document.getElementById('editBtn').onclick = enterEdit;
+        document.getElementById('saveBtn').onclick = save;
+        document.getElementById('cancelBtn').onclick = exitEdit;
+        document.getElementById('tplBtn').hidden = false;
+        document.getElementById('tplBtn').onclick = openTpl;
+      }
+      await load();
+      connectSync((msg) => { if (msg && msg.type === 'duty' && !editing) load(); });
+      // 每分钟刷新一次高亮（跨天自动切换）
+      setInterval(() => { if (!editing) render(); }, 60000);
+    })();
+  </script>
+  <script src="/js/nav.js?v=v2.37"></script>
+</body>
+</html>

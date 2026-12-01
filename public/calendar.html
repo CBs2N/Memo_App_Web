@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>班级日历 · 高一（11）班</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%85%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#5b7cfa">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
+  <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <style>
+    .cal-wrap { max-width: 1000px; margin: 0 auto; }
+    .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .cal-month { font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+    .cal-nav { display: flex; gap: 8px; align-items: center; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .cal-dow {
+      text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); padding: 6px 0;
+    }
+    .cal-cell {
+      height: 110px; overflow: hidden; cursor: pointer;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 7px 8px; font-size: 12px; position: relative; transition: border-color .15s, box-shadow .15s, transform .12s;
+    }
+    .cal-cell:active { transform: scale(.97); }
+    html[data-theme="dark"] .cal-cell { background: #1e2534; }
+    .cal-cell:hover { border-color: #c8d5fb; }
+    .cal-cell.out { opacity: .4; }
+    .cal-cell.today { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(91,124,250,.16); }
+    .cal-cell .d { font-weight: 800; font-size: 14px; }
+    .cal-cell.today .d { color: var(--primary); }
+    .cal-cell.weekend .d { color: var(--danger); }
+    .cal-cell.off { background: linear-gradient(180deg, #fff1f3, #fff); }
+    html[data-theme="dark"] .cal-cell.off { background: #2a1d24; }
+    .cal-ev { margin-top: 4px; display: flex; flex-direction: column; gap: 3px; }
+    .cal-ev .e { padding: 2px 6px; border-radius: 6px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .e-hw { background: #fff6e0; color: #b05a00; border: 1px solid #f0d48a; }
+    .e-ann { background: #eef5ff; color: #2c5fb0; border: 1px solid #cfe0ff; }
+    .e-cd { background: #fde8eb; color: #b03048; border: 1px solid #f7c9d2; }
+    .e-off { background: #eafaf1; color: #1f7a4d; border: 1px solid #bdebd3; }
+    .e-work { background: #f2f5fc; color: var(--muted); border: 1px solid var(--border); }
+    .cal-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; font-size: 12px; color: var(--muted); justify-content: center; }
+    .cal-legend span b { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
+    .e-more { background: transparent !important; border: none !important; color: var(--muted); font-weight: 700; padding-left: 2px !important; }
+    @media (max-width: 720px) {
+      .cal-cell { height: 72px; padding: 4px 5px; }
+      .cal-ev .e { font-size: 10px; }
+    }
+    /* ===== 当天详情弹窗 ===== */
+    .cal-detail {
+      position: fixed; inset: 0; background: rgba(23,30,46,.38);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center; z-index: 80; padding: 20px;
+      animation: fadeIn .2s ease both;
+    }
+    .cal-detail[hidden] { display: none; }
+    .cal-detail-card {
+      background: var(--card); border-radius: 18px; width: min(480px, 100%);
+      max-height: 72vh; overflow: auto; box-shadow: var(--shadow-lg);
+      animation: popIn .25s cubic-bezier(.2,.9,.3,1.2) both;
+    }
+    .cal-detail-foot { padding: 12px 18px 16px; border-top: 1px solid var(--border); }
+    .cal-detail-foot .btn { display: block; text-align: center; text-decoration: none; width: 100%; box-sizing: border-box; }
+    .cal-detail-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 15px 20px; border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; background: var(--card); z-index: 1;
+    }
+    .cal-detail-head b { font-size: 17px; }
+    #calDetailList { padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 10px; }
+    .cd-row { display: flex; gap: 10px; align-items: flex-start; }
+    .cd-row .e { flex-shrink: 0; min-width: 56px; text-align: center; white-space: normal; }
+    .cd-text { font-size: 14px; line-height: 1.7; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <header class="header">
+    <div class="brand"><a href="/" style="color:inherit">← 返回主页</a></div>
+    <div class="title" style="font-size:18px">📅 班级日历</div>
+    <div class="auth-area" id="authArea"></div>
+  </header>
+
+  <main class="main cal-wrap">
+    <div class="cal-head">
+      <div class="cal-month" id="monthLabel">—</div>
+      <div class="cal-nav">
+        <button class="btn btn-ghost" id="prevM">‹ 上月</button>
+        <button class="btn btn-ghost" id="todayBtn">今天</button>
+        <button class="btn btn-ghost" id="nextM">下月 ›</button>
+      </div>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">
+      <span><b style="background:#fff6e0;border:1px solid #f0d48a"></b>长作业截止</span>
+      <span><b style="background:#eef5ff;border:1px solid #cfe0ff"></b>公告</span>
+      <span><b style="background:#fde8eb;border:1px solid #f7c9d2"></b>倒计时</span>
+      <span><b style="background:#eafaf1;border:1px solid #bdebd3"></b>放假</span>
+      <span><b style="background:#f2f5fc;border:1px solid #d5dae3"></b>调休上课</span>
+    </div>
+  </main>
+
+  <!-- 当天详情弹窗 -->
+  <div class="cal-detail" id="calDetail" hidden>
+    <div class="cal-detail-card">
+      <div class="cal-detail-head">
+        <b id="calDetailDate">—</b>
+        <button class="modal-close" id="calDetailClose" title="关闭">×</button>
+      </div>
+      <div id="calDetailList"></div>
+      <!-- 直接跳到这天的备忘录：日历看到「作业截止」想去看具体作业，不用自己再翻日期 -->
+      <div class="cal-detail-foot">
+        <a class="btn-ghost btn" id="calDetailMemo">📝 查看这天的备忘录</a>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div></div>
+    <div class="power">Powered By CBs2N · <span id="version"></span></div>
+    <div></div>
+  </footer>
+
+  <script src="/js/common.js?v=v2.37"></script>
+  <script>
+    ensureThemeUI();
+    document.getElementById('version').textContent = App.VERSION;
+    const DOW = ['一', '二', '三', '四', '五', '六', '日'];
+    let viewYear, viewMonth; // viewMonth: 0-11
+    let allEvents = {};
+
+    const pad = n => String(n).padStart(2, '0');
+    const ymd = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+    function addEvent(date, type, text) {
+      if (!date) return;
+      (allEvents[date] = allEvents[date] || []).push({ type, text });
+    }
+
+    async function loadData() {
+      allEvents = {};
+      // 长作业（所有人可见）
+      try {
+        const r = await api('/api/long-homeworks');
+        (r.longHomeworks || []).forEach(h => addEvent(h.due, 'hw', `📌 ${h.subject}：${h.content}`));
+      } catch (_) {}
+      // 公告
+      try {
+        const r = await api('/api/announcements');
+        (r.announcements || []).filter(a => a.active).forEach(a => {
+          const d = a.created_at ? a.created_at.slice(0, 10).replace(/\//g, '-') : '';
+          addEvent(normalizeDate(d), 'ann', `📢 ${a.title}`);
+          if (a.expiresAt) addEvent(a.expiresAt, 'ann', `📢 ${a.title}（截止）`);
+        });
+      } catch (_) {}
+      // 倒计时
+      try {
+        const cd = await api('/api/countdown');
+        if (cd.enabled) (cd.items || []).forEach(it => addEvent(it.date, 'cd', `⏰ ${it.label}`));
+      } catch (_) {}
+      // 假期 / 调休
+      try {
+        const r = await api('/api/holidays');
+        (r.holidays || []).forEach(h => addEvent(h.date, h.type === 'work' ? 'work' : 'off', h.type === 'work' ? `💼 ${h.name}` : `🎉 ${h.name}`));
+      } catch (_) {}
+    }
+    function normalizeDate(s) {
+      const m = String(s || '').match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+      return m ? `${m[1]}-${pad(+m[2])}-${pad(+m[3])}` : '';
+    }
+
+    function render() {
+      const grid = document.getElementById('calGrid');
+      document.getElementById('monthLabel').textContent = `${viewYear} 年 ${viewMonth + 1} 月`;
+      // 该月第一天是周几（周一=1…周日=7）
+      const first = new Date(viewYear, viewMonth, 1);
+      const firstDow = first.getDay() === 0 ? 7 : first.getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const prevDays = new Date(viewYear, viewMonth, 0).getDate();
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      let cells = DOW.map(d => `<div class="cal-dow">周${d}</div>`).join('');
+      const totalCells = Math.ceil((firstDow - 1 + daysInMonth) / 7) * 7;
+      for (let i = 0; i < totalCells; i++) {
+        const dayNum = i - (firstDow - 1) + 1;
+        let y = viewYear, m = viewMonth, d = dayNum, out = false;
+        if (dayNum < 1) { out = true; m = viewMonth - 1; d = prevDays + dayNum; if (m < 0) { m = 11; y--; } }
+        else if (dayNum > daysInMonth) { out = true; m = viewMonth + 1; d = dayNum - daysInMonth; if (m > 11) { m = 0; y++; } }
+        const dateStr = ymd(y, m, d);
+        const dow = new Date(y, m, d).getDay();
+        const evs = allEvents[dateStr] || [];
+        const hasOff = evs.some(e => e.type === 'off');
+        const weekday = (dow === 0 || dow === 6);
+        const cls = ['cal-cell', out ? 'out' : '', dateStr === todayStr ? 'today' : '',
+          weekday && !hasOff ? 'weekend' : '', hasOff ? 'off' : ''].filter(Boolean).join(' ');
+        // 固定高度：桌面最多显示 2 条，手机 1 条，其余收进详情
+        const maxEvs = window.innerWidth < 720 ? 1 : 2;
+        const shown = evs.slice(0, maxEvs);
+        const more = evs.length - shown.length;
+        cells += `<div class="${cls}" data-date="${dateStr}" title="点击查看当天安排">
+          <div class="d">${d}</div>
+          <div class="cal-ev">${shown.map(e => `<span class="e e-${e.type}">${escapeText(e.text)}</span>`).join('')}${more > 0 ? `<span class="e e-more">+${more} 项</span>` : ''}</div>
+        </div>`;
+      }
+      grid.innerHTML = cells;
+      // 点击格子 → 查看当天详情
+      grid.querySelectorAll('.cal-cell').forEach(cell => {
+        cell.onclick = () => showDayDetail(cell.dataset.date);
+      });
+    }
+
+    // ===== 当天详情弹窗 =====
+    const TYPE_NAMES = { hw: '长作业', ann: '公告', cd: '倒计时', off: '放假', work: '调休' };
+    function showDayDetail(dateStr) {
+      const box = document.getElementById('calDetail');
+      const evs = allEvents[dateStr] || [];
+      const dt = new Date(dateStr + 'T00:00:00');
+      const dow = '周' + '日一二三四五六'[dt.getDay()];
+      const isToday = dateStr === new Date().toISOString().slice(0, 10);
+      document.getElementById('calDetailDate').innerHTML =
+        `${dt.getMonth() + 1} 月 ${dt.getDate()} 日 · ${dow}${isToday ? ' <span class="tag" style="background:#eafaf1;color:var(--ok);border:1px solid #bdebd3">今天</span>' : ''}`;
+      document.getElementById('calDetailList').innerHTML = evs.length
+        ? evs.map(e => `<div class="cd-row"><span class="e e-${e.type}">${TYPE_NAMES[e.type] || '事项'}</span><span class="cd-text">${escapeText(e.text)}</span></div>`).join('')
+        : '<div style="color:var(--muted);text-align:center;padding:26px 0">当天暂无安排</div>';
+      // 带上日期参数跳过去，备忘录页会直接切到那一天
+      document.getElementById('calDetailMemo').href = '/memo.html?date=' + encodeURIComponent(dateStr);
+      box.hidden = false;
+    }
+    function hideDayDetail() { document.getElementById('calDetail').hidden = true; }
+
+    function shiftMonth(n) {
+      viewMonth += n;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      render();
+    }
+
+    (async () => {
+      const now = new Date();
+      viewYear = now.getFullYear(); viewMonth = now.getMonth();
+      let me = null;
+      try { const { user } = await api('/api/me'); me = user; } catch (_) {}
+      const area = document.getElementById('authArea');
+      if (me) {
+        area.innerHTML = `<span class="user-chip">${escapeText(me.displayName)}</span><button class="btn-ghost btn" id="out">登出</button>`;
+        document.getElementById('out').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+      } else area.innerHTML = '<a class="btn-primary btn" href="/login.html">登录</a>';
+
+      document.getElementById('prevM').onclick = () => shiftMonth(-1);
+      document.getElementById('nextM').onclick = () => shiftMonth(1);
+      document.getElementById('todayBtn').onclick = () => {
+        const n = new Date(); viewYear = n.getFullYear(); viewMonth = n.getMonth(); render();
+      };
+      // 详情弹窗关闭：按钮 / 点遮罩 / Esc
+      document.getElementById('calDetailClose').onclick = hideDayDetail;
+      document.getElementById('calDetail').onclick = (e) => {
+        if (e.target.id === 'calDetail') hideDayDetail();
+      };
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') hideDayDetail();
+      });
+      await loadData();
+      render();
+      connectSync((msg) => {
+        if (msg && ['longhw', 'announcement', 'countdown', 'holidays'].includes(msg.type)) loadData().then(render);
+      });
+    })();
+  </script>
+  <script src="/js/nav.js?v=v2.37"></script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>天气</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%A4%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#5b7cfa">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
+  <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <style>
+    /* ========== 天气页排版（v2.35 修手机端） ==========
+     *
+     * 老问题：手机上（375px 左右）"未来 7 天"那几行右边超出屏幕，
+     * 排版还稀拉 —— 因为 .panel 有 34px 左右内边距，而每一行里的
+     * 星期 / 图标 / 文字 / 温度 / 降水 各有写死的 min-width，
+     * 一行最少得 300px+，再叠上内边距就顶出去了。
+     *
+     * 现在的做法：
+     *   · 面板改成 width:100% + 盒内自适应的 padding（手机端收窄）
+     *   · 7 天改成网格（手机 2 列 / 宽屏 1 列），文字区 min-width:0 可以收缩
+     *   · 24 小时那条**只在它自己内部**横向滚动，页面本身不横向滚
+     *   · 全部靠类名，媒体查询能盖得住（行内 style 盖不住）
+     */
+    .wx-grid { display: flex; flex-direction: column; gap: 14px; }
+    .wx-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .wx-panel { width: 100%; max-width: none; padding: 18px 20px; }
+    .wx-title { font-weight: 700; margin-bottom: 10px; }
+
+    /* 实况 */
+    .wx-now { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .wx-now-icon { font-size: 58px; line-height: 1; }
+    .wx-now-main { min-width: 0; }
+    .wx-now-temp { font-size: 40px; font-weight: 800; line-height: 1.1; }
+    .wx-now-text { font-size: 15px; margin-top: 2px; }
+    .wx-now-sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+    .wx-now-gap { flex: 1; }
+    .wx-chips { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+    .wx-chip { font-size: 12.5px; color: var(--muted); }
+    .wx-updated { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+    /* 24 小时：只这一条允许横向滚动，外层不滚 */
+    .wx-hours { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; }
+    .wx-hour { flex: 0 0 auto; min-width: 64px; text-align: center; padding: 8px 4px; border-radius: 10px; }
+    .wx-hour-time { font-size: 12px; color: var(--muted); }
+    .wx-hour-icon { font-size: 19px; line-height: 1.5; }
+    .wx-hour-temp { font-size: 13px; font-weight: 700; }
+    .wx-hour-rain { font-size: 11px; color: var(--primary); height: 14px; }
+
+    /* 未来 7 天：手机 2 列 */
+    .wx-days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .wx-day {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr);
+      grid-template-areas: "week icon text" "range range rain";
+      align-items: center;
+      gap: 2px 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+      min-width: 0;
+    }
+    .wx-day--big { padding: 14px; }
+    .wx-day-week { grid-area: week; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+    .wx-day--big .wx-day-week { font-size: 15px; }
+    .wx-day-icon { grid-area: icon; font-size: 20px; line-height: 1; }
+    .wx-day--big .wx-day-icon { font-size: 26px; }
+    .wx-day-text { grid-area: text; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+    .wx-day--big .wx-day-text { font-size: 14px; }
+    .wx-day-range { grid-area: range; font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .wx-day--big .wx-day-range { font-size: 14px; }
+    .wx-day-rain { grid-area: rain; font-size: 12.5px; color: var(--primary); text-align: right; white-space: nowrap; }
+
+    /* 手机：把面板内边距收窄，7 天压成一列（每行信息不挤） */
+    @media (max-width: 640px) {
+      .wx-panel { padding: 14px 12px; }
+      .wx-grid, .wx-col { gap: 10px; }
+      .wx-now { gap: 12px; }
+      .wx-now-icon { font-size: 46px; }
+      .wx-now-temp { font-size: 32px; }
+      .wx-days { grid-template-columns: minmax(0, 1fr); }
+      .wx-day { padding: 9px 10px; }
+    }
+    /* 宽屏（电脑 / iPad 横屏）：左边实况 + 24 小时，右边 7 天 —— 别把 7 天挤到下面去，
+       右边那么多空白不用白不用（维护者 2026-10-02 明确要求）。 */
+    @media (min-width: 1024px) {
+      .wx-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+      /* 一行放 8 个，24 小时正好三行摆满，不用横向拖 */
+      .wx-hours { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px 2px; overflow: visible; }
+      .wx-days { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <header class="header">
+    <div class="brand"><a href="/" style="color:inherit">← 返回主页</a></div>
+    <div class="title" style="font-size:18px">天气</div>
+    <div class="auth-area"></div>
+  </header>
+
+  <main class="main" style="max-width:860px">
+    <div id="wxRoot">
+      <div class="panel" style="text-align:center;color:var(--muted)">加载中…</div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div></div>
+    <div class="power">Powered By CBs2N · <span id="version"></span></div>
+    <div></div>
+  </footer>
+
+  <script src="/js/common.js?v=v2.37"></script>
+  <script src="/js/weather.js?v=v2.37"></script>
+  <script src="/js/nav.js?v=v2.37"></script>
+</body>
+</html>

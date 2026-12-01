@@ -32,6 +32,9 @@ body {
   flex-direction: column;
 }
 a { color: inherit; text-decoration: none; }
+/* 修复：作者样式（如 .memo-items 的 display:flex）会覆盖浏览器默认的 [hidden]{display:none}，
+   导致设置了 hidden 属性的元素仍然显示（曾引发"详情页出现两份重复作业框"的 bug） */
+[hidden] { display: none !important; }
 button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
 
 /* ========== 顶部栏 ========== */
@@ -40,9 +43,7 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   padding: 14px 28px;
-  background: rgba(255, 255, 255, .86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, .86);   /* 不支持 backdrop-filter 时就是这层半透明纯色 */
   border-bottom: 1px solid var(--border);
   box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, var(--shadow);
   position: sticky; top: 0; z-index: 50;
@@ -84,7 +85,14 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
 .btn-danger:hover { background: #fbd7dc; }
 
 /* ========== 主体 ========== */
-.main { flex: 1; max-width: 1080px; width: 100%; margin: 0 auto; padding: 24px 24px 70px; animation: fadeUp .45s .05s ease both; }
+/* fill-mode 必须是 backwards 而不是 both：
+ * fadeUp 会动 transform，用 both 的话动画结束后浏览器把 transform 定格成单位矩阵
+ * （不是 none），于是 .main 永久成为层叠上下文，里面所有 z-index 都出不去 ——
+ * 浮层会被 .main 之外的模态盖住。backwards 的视觉效果一样（结束态与自然态一致），
+ * 但动画结束后不再创建层叠上下文。 */
+.main { flex: 1; max-width: 1080px; width: 100%; margin: 0 auto; padding: 24px 24px 70px; animation: fadeUp .45s .05s ease backwards; }
+/* 统计页：内容整体收窄居中，避免标题/图表在宽屏下贴左 */
+.stats-wrap { max-width: 880px; }
 
 /* 顶部工具行：问候语居左，日期选择居右 */
 .top-row {
@@ -110,8 +118,9 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 }
 .date-big .yesterday {
+  /* 性能：去掉 1.6s 无限 pulse（见「动画关键帧」处的说明）。红色加粗本身已经足够醒目。 */
   font-size: 15px; font-weight: 700; -webkit-text-fill-color: var(--danger); color: var(--danger);
-  margin-left: 8px; animation: pulse 1.6s ease infinite; vertical-align: middle;
+  margin-left: 8px; vertical-align: middle;
 }
 .date-hero .nav-btn { width: 38px; height: 38px; font-size: 22px; }
 .date-hero .date-nav { display: inline-flex; align-items: center; gap: 12px; }
@@ -175,7 +184,6 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
 /* ========== 详情模态 ========== */
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(23, 30, 46, .38);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   display: flex; align-items: center; justify-content: center; z-index: 80;
   padding: 20px; animation: fadeIn .22s ease both;
 }
@@ -242,7 +250,6 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
 .footer {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   padding: 14px 28px; background: rgba(255,255,255,.86);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--border); font-size: 13px; color: var(--muted);
 }
 .footer .power { text-align: center; }
@@ -261,11 +268,23 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
 /* ========== 登录/设置页 ========== */
 .center-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 30px; }
 .panel {
-  background: rgba(255,255,255,.92); backdrop-filter: blur(10px);
+  background: rgba(255,255,255,.92);
   border-radius: 20px; box-shadow: var(--shadow-lg);
   padding: 36px 34px; width: min(420px, 100%);
   animation: popIn .35s cubic-bezier(.2,.8,.3,1.1) both;
   border: 1px solid rgba(255,255,255,.7);
+}
+
+/* 磨砂玻璃只在支持的浏览器上开启，不支持的退回上面各规则自带的半透明纯色底 ——
+ * 这两类浏览器里看到的都是「半透明面板」，视觉不变。
+ * 注意：backdrop-filter 的成本取决于背后内容是否在变。以前它背后正好是三个无限滚动的
+ * 模糊光斑，于是顶栏/面板每帧都要重新取样、重新模糊一次；光斑改成静态渐变后，
+ * 背后内容不再变化，浏览器可以复用上一帧的模糊结果，这项开销本身也就降下来了。
+ * 若日后要在顶栏下放持续动画的元素，需重新评估这里的成本。 */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .header, .footer { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .modal-backdrop { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .panel { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 }
 .panel h1 { margin: 0 0 6px; font-size: 26px; text-align: center; letter-spacing: 2px;
   background: linear-gradient(120deg, var(--primary), #8f6ff0);
@@ -296,6 +315,12 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
 .table tbody tr { transition: background .12s; }
 .table tbody tr:hover { background: #f7f9ff; }
 .table .ops { white-space: nowrap; }
+/* 表格里的短字段（姓名、时间、职位、角色…）不许折行。
+   中文默认可以在任意字符处断行，所以一旦同一行里有个很长的"详情"列，
+   浏览器的自动列宽会把窄列也压到换行 —— 看起来就是"明明有空间，名字却分成两行"。
+   短列加 nowrap、长列标 wrap，让长列自己去换行承担宽度。 */
+.nowrap { white-space: nowrap; }
+.table td.wrap { white-space: normal; word-break: break-word; min-width: 160px; }
 .table .ops .btn { padding: 5px 12px; font-size: 13px; margin-right: 6px; }
 .tag { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
 .tag-admin { background: #e8efff; color: var(--primary); }
@@ -320,6 +345,14 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
   border-color: transparent; box-shadow: 0 6px 14px rgba(91,124,250,.3);
 }
 .panel.narrow { max-width: 480px; margin: 0 auto; }
+/* 宽面板：撑满并居中，覆盖 .panel 默认的 420px 窄宽度（编辑框/设置框统一用这个） */
+.panel.wide { width: 100%; max-width: 780px; margin: 0 auto 20px; padding: 26px 30px; }
+/* 后台每个标签页内容整体居中（标题、表格、面板一起） */
+.tab-pane { width: 100%; max-width: 900px; margin: 0 auto; }
+/* 值日编辑面板：与页面同宽居中 */
+.panel.duty-edit { width: 100%; max-width: 100%; margin: 0 auto 20px; padding: 22px 24px; }
+/* 公告列表收窄居中 */
+#noticeAdminList { max-width: 640px; margin: 0 auto; }
 .pane { animation: fadeUp .25s ease both; }
 
 /* ========== 动画关键帧 ========== */
@@ -329,7 +362,9 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
 @keyframes popIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
 @keyframes riseIn { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes cardIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+/* 这里原来还有 @keyframes pulse（闪烁提示）与 gradShift / float1~3。
+ * 它们都是 infinite 动画：只要页面上还挂着一个，合成器就会一直按屏幕刷新率出帧，
+ * 空闲时也永远不进入省电状态。已全部删除，改由静态样式表达同样的外观。 */
 
 /* 滚动条美化 */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -385,14 +420,50 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
 /* 学科图标 */
 .sicon { margin-right: 6px; font-size: 17px; vertical-align: -2px; }
 
-/* ========== 新增：漂浮光斑 ========== */
-.blob { position: fixed; border-radius: 50%; filter: blur(70px); z-index: -1; opacity: .5; pointer-events: none; will-change: transform; }
-.b1 { width: 380px; height: 380px; background: #bcd0ff; top: -90px; left: -90px; animation: float1 26s ease-in-out infinite; }
-.b2 { width: 320px; height: 320px; background: #e6cfff; bottom: -70px; right: -60px; animation: float2 32s ease-in-out infinite; }
-.b3 { width: 260px; height: 260px; background: #c2f0e0; top: 40%; left: 62%; opacity: .35; animation: float3 24s ease-in-out infinite; }
-@keyframes float1 { 0%,100% { transform: translate(0,0) } 50% { transform: translate(60px,44px) } }
-@keyframes float2 { 0%,100% { transform: translate(0,0) } 50% { transform: translate(-56px,-46px) } }
-@keyframes float3 { 0%,100% { transform: translate(0,0) } 50% { transform: translate(44px,-34px) } }
+/* ========== 新增：漂浮光斑 ==========
+ * 性能：原来这里是「实心圆 + filter: blur(70px) + will-change: transform + 无限位移动画」。
+ * 三个常驻模糊层每帧都要重新合成，而且它们铺在页面最底层，顶栏/面板的 backdrop-filter
+ * 每帧都得重新取样、重新模糊一遍背后这层会动的内容 —— 空闲时实测就吃掉一个核的 50%~60%
+ * （i5 核显上就是用户看到的 75% GPU）。实心圆被大半径高斯模糊，结果本来就是一团径向渐变
+ * 光晕，所以直接把它画成 radial-gradient：去掉 filter、去掉 will-change、去掉无限动画。
+ * 色标按 blur(70px)（= σ70px 高斯）的实测衰减曲线 alpha≈Φ((R−r)/70) 每 5% 取一点，
+ * 元素半径同步放大到 R+2σ（光晕实际扩散范围），并保持圆心不动，因此观感与原版一致；
+ * 静态渐变只需在首帧光栅化一次，此后空闲时零开销，滚动时也只是合成一次贴图。
+ * （动画的 0%/100% 关键帧本来就在原位，去掉后静态帧与原来完全重合。） */
+.blob { position: fixed; border-radius: 50%; z-index: -1; opacity: .5; pointer-events: none; }
+/* b1：原 380px @(-90,-90)，圆心 (100,100) → 半径 190+140=330，位置各再偏移 140 */
+.b1 {
+  width: 660px; height: 660px; top: -230px; left: -230px;
+  background: radial-gradient(circle closest-side,
+    rgba(188,208,255,.997) 0%, rgba(188,208,255,.993) 5%, rgba(188,208,255,.988) 10%, rgba(188,208,255,.978) 15%,
+    rgba(188,208,255,.962) 20%, rgba(188,208,255,.938) 25%, rgba(188,208,255,.903) 30%, rgba(188,208,255,.856) 35%,
+    rgba(188,208,255,.796) 40%, rgba(188,208,255,.723) 45%, rgba(188,208,255,.640) 50%, rgba(188,208,255,.548) 55%,
+    rgba(188,208,255,.455) 60%, rgba(188,208,255,.363) 65%, rgba(188,208,255,.279) 70%, rgba(188,208,255,.206) 75%,
+    rgba(188,208,255,.145) 80%, rgba(188,208,255,.098) 85%, rgba(188,208,255,.063) 90%, rgba(188,208,255,.039) 95%,
+    rgba(188,208,255,0) 100%);
+}
+/* b2：原 320px @(right:-60, bottom:-70)，圆心距右边 100px、距下边 90px → 半径 160+140=300 */
+.b2 {
+  width: 600px; height: 600px; right: -200px; bottom: -210px;
+  background: radial-gradient(circle closest-side,
+    rgba(230,207,255,.989) 0%, rgba(230,207,255,.981) 5%, rgba(230,207,255,.968) 10%, rgba(230,207,255,.950) 15%,
+    rgba(230,207,255,.923) 20%, rgba(230,207,255,.888) 25%, rgba(230,207,255,.841) 30%, rgba(230,207,255,.784) 35%,
+    rgba(230,207,255,.716) 40%, rgba(230,207,255,.640) 45%, rgba(230,207,255,.557) 50%, rgba(230,207,255,.472) 55%,
+    rgba(230,207,255,.388) 60%, rgba(230,207,255,.309) 65%, rgba(230,207,255,.238) 70%, rgba(230,207,255,.177) 75%,
+    rgba(230,207,255,.127) 80%, rgba(230,207,255,.087) 85%, rgba(230,207,255,.058) 90%, rgba(230,207,255,.037) 95%,
+    rgba(230,207,255,0) 100%);
+}
+/* b3：原 260px @(62%,40%)，圆心 (62%+130, 40%+130) → 半径 130+140=270（opacity .35 见下） */
+.b3 {
+  width: 540px; height: 540px; top: calc(40% - 140px); left: calc(62% - 140px); opacity: .35;
+  background: radial-gradient(circle closest-side,
+    rgba(194,240,224,.968) 0%, rgba(194,240,224,.952) 5%, rgba(194,240,224,.929) 10%, rgba(194,240,224,.899) 15%,
+    rgba(194,240,224,.861) 20%, rgba(194,240,224,.814) 25%, rgba(194,240,224,.758) 30%, rgba(194,240,224,.694) 35%,
+    rgba(194,240,224,.623) 40%, rgba(194,240,224,.548) 45%, rgba(194,240,224,.472) 50%, rgba(194,240,224,.396) 55%,
+    rgba(194,240,224,.324) 60%, rgba(194,240,224,.258) 65%, rgba(194,240,224,.200) 70%, rgba(194,240,224,.150) 75%,
+    rgba(194,240,224,.110) 80%, rgba(194,240,224,.078) 85%, rgba(194,240,224,.053) 90%, rgba(194,240,224,.035) 95%,
+    rgba(194,240,224,0) 100%);
+}
 
 /* ========== 新增：主题切换按钮 ========== */
 .theme-toggle {
@@ -421,6 +492,9 @@ html[data-theme="dark"] {
 }
 html[data-theme="dark"] .header, html[data-theme="dark"] .footer { background: rgba(20,24,36,.8); }
 html[data-theme="dark"] .panel { background: rgba(30,37,52,.94); }
+/* 例外：长作业浮层盖在详情模态之上，必须完全不透明，否则会透出下层的文字。
+   这条选择器比上面的 .panel 更具体，所以能盖回来。 */
+html[data-theme="dark"] .panel.float { background: var(--card); }
 html[data-theme="dark"] .btn-ghost { background: rgba(255,255,255,.05); }
 html[data-theme="dark"] .btn { border-color: #35405c; }
 html[data-theme="dark"] .greet-pill, html[data-theme="dark"] .theme-toggle { background: rgba(255,255,255,.08); }
@@ -482,10 +556,11 @@ html[data-theme="dark"] .date-big .yesterday { -webkit-text-fill-color: #ff7a88;
 
 /* ========== 今日默认显示提示条 ========== */
 .override-tip {
+  /* 性能：去掉 2s 无限 pulse（任何 infinite 动画都会让合成器按刷新率一直出帧，
+     空闲 GPU 占用就下不来）。提示条靠琥珀色描边+背景已经足够显眼。 */
   text-align: center; font-size: 14px; font-weight: 700; color: #8a5a00;
   background: #fff7e0; border: 1px solid #f0d48a; border-radius: 20px;
   padding: 7px 18px; margin: 0 auto 14px; width: fit-content; max-width: 90%;
-  animation: pulse 2s ease-in-out infinite;
 }
 html[data-theme="dark"] .override-tip {
   color: #ffd77a; background: #3a2f14; border-color: #6b551f;
@@ -559,16 +634,24 @@ html[data-theme="dark"] .cd-edit-row input { background: #1c2333; border-color: 
   background: linear-gradient(120deg, var(--primary), #8f6ff0, #5b7cfa);
   background-size: 200% 200%;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  animation: fadeUp .5s ease both, gradShift 6s ease infinite;
+  /* 性能：原来这里挂着 gradShift 无限动画（背景位移）。background-position 不是合成器属性，
+     每帧都要主线程重新光栅化这行 52px/字距 8px 的「文字裁剪渐变」，页面因此永远不空闲。
+     去掉后停在 0% 关键帧（background-size 200% / 默认位置），静态截图与动画起点完全一致。 */
+  animation: fadeUp .5s ease both;
 }
 .home-hero .greet-pill { margin-top: 12px; display: inline-block; }
 .home-hero .term-line { margin-top: 12px; }
-@keyframes gradShift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
 .home-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 16px; margin: 22px 0 30px;
+  gap: 16px; margin: 22px 0 30px; justify-content: center;
 }
+/* 宽屏：卡片改为定宽 + 整体居中，避免最后一行不满时靠左 */
+@media (min-width: 720px) {
+  .home-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 200px)); }
+}
+/* 长作业网格：卡片少时自动居中（不用 :has，兼容旧浏览器） */
+.long-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); justify-content: center; }
 .home-card {
   background: var(--card); border: 1px solid var(--border); border-radius: 18px;
   padding: 22px 16px; text-align: center; box-shadow: var(--shadow);
@@ -604,6 +687,84 @@ html[data-theme="dark"] .notice-empty { background: rgba(30,37,52,.5); }
   display: flex; align-items: center; gap: 16px; background: #f7f9ff;
   border: 1px solid var(--border); border-radius: 16px; padding: 18px;
 }
+
+/* ========== 详情页逐项卡片（可单独打勾） ========== */
+.view-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: #f7f9ff; border: 1px solid var(--border); border-radius: 12px;
+  padding: 11px 13px; margin-bottom: 9px; transition: all .16s ease;
+}
+html[data-theme="dark"] .view-item { background: #1a2130; }
+.view-item.is-done { background: linear-gradient(180deg, #f2fbf5, #fff); border-color: #bdebd3; }
+html[data-theme="dark"] .view-item.is-done { background: #16301f; border-color: #2c5a3c; }
+.view-item .view-text { flex: 1; font-size: 15.5px; line-height: 1.7; word-break: break-word; }
+.view-item.is-done .view-text { color: var(--ok); }
+.view-check {
+  flex-shrink: 0; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%;
+  border: 2px solid #ccd5ea; background: rgba(255,255,255,.94);
+  font-size: 13px; font-weight: 800; color: transparent; line-height: 18px; text-align: center;
+  transition: all .16s ease; cursor: pointer; user-select: none;
+}
+html[data-theme="dark"] .view-check { border-color: #46536f; background: rgba(30,37,52,.9); }
+.view-check:hover { border-color: var(--ok); color: var(--ok); transform: scale(1.15); }
+.view-check.checked { background: var(--ok); border-color: var(--ok); color: #fff; box-shadow: 0 2px 7px rgba(43,182,115,.4); }
+
+/* ========== 作业卡片式编辑 ========== */
+.memo-items { display: flex; flex-direction: column; }
+#itemList { display: flex; flex-direction: column; gap: 10px; }
+.item-card {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: #f7f9ff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+  transition: border-color .15s;
+}
+.item-card:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(91,124,250,.14); }
+html[data-theme="dark"] .item-card { background: #1a2130; }
+.item-num {
+  flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; margin-top: 1px;
+  background: linear-gradient(120deg, var(--primary), var(--primary-deep)); color: #fff;
+  font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+}
+.item-content {
+  flex: 1; min-height: 24px; outline: none; font-size: 15px; line-height: 1.7;
+  word-break: break-word; white-space: normal;
+}
+.item-content:empty::before { content: "输入作业内容…"; color: #9aa3b2; font-style: italic; }
+.item-del {
+  flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--border);
+  background: #fff; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0;
+}
+html[data-theme="dark"] .item-del { background: #232c40; }
+.item-del:hover { color: var(--danger); border-color: #f0b9c3; background: #fff5f7; }
+.item-count { margin-top: 10px; font-size: 12px; color: var(--muted); text-align: right; }
+
+/* ========== 假期提示（课程表） ========== */
+.tt-holiday {
+  border-radius: 14px; padding: 13px 18px; font-size: 15px; font-weight: 600;
+  margin-bottom: 16px; border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.tt-holiday.off { background: linear-gradient(120deg, #eafaf1, #fff); border-color: #bdebd3; color: #1f7a4d; }
+.tt-holiday.work { background: #f2f5fc; color: var(--muted); }
+html[data-theme="dark"] .tt-holiday.off { background: #16301f; border-color: #2c5a3c; color: #7ee0a8; }
+html[data-theme="dark"] .tt-holiday.work { background: #232c40; }
+
+/* ========== 长作业 ========== */
+.long-card { border-style: dashed; border-color: #c8d5fb; }
+html[data-theme="dark"] .long-card { border-color: #2c4a7a; }
+.long-badge {
+  align-self: flex-start; font-size: 12px; font-weight: 700;
+  color: #b05a00; background: #fff6e0; border: 1px solid #f0d48a;
+  padding: 3px 10px; border-radius: 12px;
+}
+html[data-theme="dark"] .long-badge { background: #3a2f14; color: #ffd77a; border-color: #6b551f; }
+.long-card .long-del { align-self: flex-start; margin: 0; }
+/* 表单 textarea（长作业面板等） */
+.field textarea {
+  width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 11px;
+  font-size: 15px; background: #fff; color: var(--text); resize: vertical;
+  font-family: inherit; transition: border-color .15s, box-shadow .15s;
+}
+.field textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(91,124,250,.16); }
+html[data-theme="dark"] .field textarea { background: #1c2333; border-color: #35405c; }
 
 /* ========== 课程表 ========== */
 .tt-wrap { max-width: 1040px; }
@@ -694,3 +855,273 @@ html[data-theme="dark"] .tt-grid th { background: #232c40; }
 .me-meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
 html[data-theme="dark"] .me-card { background: #1a2130; }
 
+
+/* ===== v2.0：长作业合并进学科 ===== */
+/* 学科卡片右上角长作业角标 */
+.subject-card { position: relative; }
+.lh-badge {
+  position: absolute; top: 8px; left: 10px; z-index: 2;
+  font-size: 11px; font-weight: 800; color: #8a6d1f;
+  background: #fff3c4; border: 1px solid #ecd98a;
+  padding: 1px 8px; border-radius: 12px; line-height: 1.5;
+}
+html[data-theme="dark"] .lh-badge { background: #3a2f14; color: #ffd77a; border-color: #6b551f; }
+/* 详情模态内的长作业行 */
+.lh-item {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: #fffdf4; border: 1px dashed #ecd98a; border-radius: 12px; padding: 10px 12px;
+}
+html[data-theme="dark"] .lh-item { background: #2a2515; border-color: #6b551f; }
+.lh-item .lh-main { flex: 1; min-width: 0; }
+.lh-item .lh-meta { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.lh-item.is-done .rich { text-decoration: line-through; opacity: .55; }
+/* 浮层面板（长作业添加等，盖在详情模态之上） */
+.panel.float {
+  /* 居中不能用 transform: translate(-50%,-50%)：.panel 自带的 popIn 动画也在改
+     transform，动画会把它覆盖掉，结果面板偏到右下角。用 inset+margin:auto 居中，
+     跟动画互不干扰。 */
+  position: fixed; inset: 0; margin: auto;
+  width: min(520px, calc(100vw - 40px));
+  height: fit-content; max-height: calc(100vh - 40px); overflow-y: auto;
+  z-index: 120;
+  /* 压在模态之上，必须用不透明底：半透明会透出下面的内容，
+     而且 backdrop-filter 在部分环境（无 GPU / 老浏览器）不生效，会糊成一片 */
+  background: var(--card);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: 0 24px 70px rgba(0,0,0,.35);
+}
+.panel.float[hidden] { display: none; }
+/* 附件（通用文件）：文档卡片 + 图片下方说明 */
+.att-doc {
+  width: 170px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+  transition: border-color .16s, transform .16s;
+}
+.att-doc:hover { border-color: var(--primary); transform: translateY(-2px); }
+.att-doc-ico { font-size: 26px; line-height: 1; }
+.att-doc-name { font-size: 13px; font-weight: 600; color: var(--text); word-break: break-all; }
+.att-doc-meta { font-size: 11px; color: var(--muted); }
+.att-img-meta {
+  margin-top: 4px; font-size: 11px; color: var(--text);
+  width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+}
+
+/* 公告附件数量徽标（admin 页公告管理用；主页在 index.html 内联定义） */
+.ann-att-badge {
+  display: inline-block; font-size: 11px; font-weight: 800; color: #4364e8;
+  background: #e9efff; border: 1px solid #d3ddfd; border-radius: 12px;
+  padding: 0 8px; vertical-align: 1px;
+}
+html[data-theme="dark"] .ann-att-badge { background: #232c40; border-color: #35405c; color: #a9bcff; }
+
+/* ================= 正文里的链接卡片（推歌 / 图片） ================= */
+.link-card {
+  margin-top: 10px; border: 1px solid var(--border); border-radius: 12px;
+  overflow: hidden; background: var(--bg); max-width: 520px;
+}
+.link-card-head {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 12px; font-size: 13px; font-weight: 700; color: var(--primary);
+  border-bottom: 1px solid var(--border);
+}
+.link-card-head a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); text-decoration: none; }
+.link-card-head a:hover { color: var(--primary); }
+.link-embed { display: block; width: 100%; height: 86px; border: 0; }
+.link-embed[src*="bilibili"] { height: 260px; }
+.link-img { display: block; margin-top: 10px; max-width: 360px; }
+.link-img img {
+  display: block; width: 100%; height: auto; border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.link-img.bad { display: none; }   /* 图挂了就整块收起来，不留破图 */
+.link-plain {
+  display: inline-block; margin-top: 8px; font-size: 13px;
+  color: var(--primary); word-break: break-all; text-decoration: none;
+}
+.link-plain:hover { text-decoration: underline; }
+
+/* ================= 悄悄话 ================= */
+.dm-wrap { max-width: 900px; margin: 0 auto; display: flex; gap: 14px; height: calc(100vh - 200px); min-height: 420px; }
+.dm-side {
+  width: 240px; flex: none; background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; overflow: auto; box-shadow: var(--shadow);
+}
+.dm-side-item {
+  padding: 11px 14px; cursor: pointer; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.dm-side-item:hover { background: var(--bg); }
+.dm-side-item.active { background: var(--bg); border-left: 3px solid var(--primary); }
+.dm-side-main { flex: 1; min-width: 0; }
+.dm-side-name { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 5px; }
+.dm-side-prev { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-badge {
+  background: #ff4d4f; color: #fff; font-size: 11px; font-weight: 800;
+  border-radius: 10px; padding: 1px 7px; flex: none;
+}
+.dm-main {
+  flex: 1; min-width: 0; background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; display: flex; flex-direction: column; box-shadow: var(--shadow); overflow: hidden;
+}
+.dm-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; font-weight: 800; }
+.dm-body { flex: 1; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+/* 注意：pre-wrap **只能加在 .dm-text 上，不能加在 .dm-msg 上**。
+ * 气泡里除正文外还有时间、举报链接这些用模板拼出来的节点，
+ * 一旦容器是 pre-wrap，模板字符串里的换行和缩进就会被当成消息内容一起渲染 ——
+ * 一条「111」能凭空多出五六个空行、宽度还被缩进撑开，变成一根竖条。
+ * 把换行保留收窄到正文这一个元素，这类坑就 structurally 不会再有。 */
+.dm-msg { max-width: 72%; padding: 9px 13px; border-radius: 14px; font-size: 14px; line-height: 1.65; word-break: break-word; }
+.dm-text { white-space: pre-wrap; }
+.dm-msg.them { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); }
+.dm-msg.me { align-self: flex-end; background: #5b7cfa; color: #fff; }
+.dm-msg .link-plain { color: inherit; text-decoration: underline; }
+.dm-msg .link-card { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); }
+.dm-msg .link-card-head { color: inherit; border-color: rgba(255,255,255,.2); }
+.dm-meta { font-size: 11px; opacity: .7; margin-top: 4px; }
+.dm-foot { border-top: 1px solid var(--border); padding: 10px 12px; }
+.dm-foot-row { display: flex; gap: 8px; align-items: flex-end; }
+.dm-foot textarea { flex: 1; min-height: 44px; max-height: 140px; resize: vertical; }
+.dm-tip { font-size: 12px; color: var(--muted); margin-top: 6px; }
+@media (max-width: 720px) {
+  .dm-wrap { flex-direction: column; height: auto; }
+  .dm-side { width: auto; max-height: 240px; }
+  .dm-main { min-height: 420px; }
+}
+
+/* ================= 活动接龙 ================= */
+.act-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 12px;
+  animation: fadeUp .3s ease both;
+}
+.act-card.closed { opacity: .62; }
+.act-title { font-weight: 800; font-size: 17px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.act-tag {
+  font-size: 11.5px; font-weight: 700; border-radius: 20px; padding: 2px 10px;
+  background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+}
+.act-tag.hot { background: #fff1f0; border-color: #ffccc7; color: #cf1322; }
+html[data-theme="dark"] .act-tag.hot { background: #3a2330; border-color: #5a3340; color: #ff9a9a; }
+.act-meta { font-size: 13px; color: var(--muted); margin-top: 8px; line-height: 1.9; }
+.act-desc { margin-top: 10px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.act-people { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.act-person {
+  font-size: 13px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 11px; display: inline-flex; align-items: center; gap: 5px;
+}
+.act-person.me { border-color: var(--primary); color: var(--primary); font-weight: 700; }
+.act-person .kick { cursor: pointer; color: var(--danger); font-weight: 800; }
+.act-acts { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+.act-count { margin-left: auto; font-size: 13px; color: var(--muted); }
+
+/* 空状态占位块（原来只在 wall.html 内联定义，新页面共用） */
+.empty-box {
+  background: rgba(255, 255, 255, .6); border: 1px dashed var(--border);
+  border-radius: 16px; padding: 40px; text-align: center; color: var(--muted);
+}
+html[data-theme="dark"] .empty-box { background: rgba(30, 37, 52, .6); }
+
+/* 侧边栏未读小红点（悄悄话） */
+.side-link { position: relative; }
+.side-dot {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  min-width: 8px; height: 8px; border-radius: 8px; background: #ff4d4f;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.side-dot[data-n]:not([data-n=""])::after {
+  content: attr(data-n); position: absolute; left: 50%; top: -7px; transform: translateX(-50%);
+  background: #ff4d4f; color: #fff; font-size: 10px; font-weight: 800;
+  border-radius: 8px; padding: 0 5px; line-height: 15px; white-space: nowrap;
+}
+
+/* ================= 用户管理表格：让它自己适配容器宽度 =================
+ * 这个表的容器固定 900px（.main 有上限，窗口再宽也不变），
+ * 而 9 列 + 三个操作按钮的自然宽度是 943px —— 于是常年左右滑动。
+ * 与其让人滑，不如把列本身收窄：
+ *   1) 单元格外边距 13px → 7px（9 列省下约 108px，这是最大也最无损的一项）
+ *   2) 操作按钮收紧凑（三个按钮省下约 30px）
+ *   3) 时间只显示「月/日 时:分」，完整值放悬停里（省下约 25px）
+ * 合计约 160px，降到 780px 上下，900px 的容器就放得下了。
+ * 手机上还是放不下时照旧左右滑 —— 那是正常的，不是 bug。 */
+#pane-users .table th,
+#pane-users .table td { padding: 11px 7px; }
+#pane-users .table .ops { padding-right: 10px; }
+#pane-users .table .ops .btn {
+  padding: 4px 9px; font-size: 12.5px; margin-right: 4px;
+}
+#pane-users .table .ops .btn:last-child { margin-right: 0; }
+/* 职位可能很长（比如"我不是以上职位"），超了用省略号，完整值放悬停 */
+#pane-users .table .pos-cell {
+  max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block;
+}
+#pane-users .table .seen-cell { font-size: 12px; color: var(--muted); }
+#pane-users .table .gender-sel { padding: 3px 4px !important; }
+/* 再窄一点（平板竖屏、手机）就放不下了。这时把「学号」列收起来 ——
+ * 账号本身就带学号（wyw00 就是 00 号），信息不丢，只是不重复占一列。
+ * 这不是"把内容压扁裁掉"，是真的少一列，剩下的仍然完整可读。 */
+@media (max-width: 860px) {
+  #pane-users .table th:nth-child(3),
+  #pane-users .table td:nth-child(3) { display: none; }
+  /* 再收一点内边距，给多出来的一两个像素留余量 */
+  #pane-users .table th,
+  #pane-users .table td { padding: 10px 6px; }
+  #pane-users .table .pos-cell { max-width: 78px; }
+}
+
+/* ============================================================
+   v2.34 宽屏自适应（电脑 / iPad 横屏 / 平板）
+   ------------------------------------------------------------
+   维护者反馈：横屏下「我的」这类页面还是 800~900px 的细长一条，上下翻很久才看完。
+   这里按「卡片先左右、再上下」的原则把大屏用起来：
+     · ≥1024px：主容器放宽；各页 <style> 里写死的窄宽度在这里统一放开
+       （那些是页内样式，普通规则盖不住，只能用 !important）
+     · 列表类页面（投票 / 活动）的卡片改成多列网格，一行放不下才换行
+     · 纯文字页（使用说明 / 更新日志 / 下载）只放到 1100px —— 太宽反而不好读
+   只动宽度和列数，不动任何逻辑；手机（<1024px）完全不变。
+   ============================================================ */
+@media (min-width: 1024px) {
+  .main { max-width: 1400px; }
+  .content-inner, .duty-wrap, .fund-wrap, .fin-wrap, .cal-wrap,
+  .home-main, .tt-wrap, .stats-wrap { max-width: 1360px !important; }
+  .dm-wrap { max-width: 1320px !important; }
+  .ai-wrap { max-width: 1080px !important; }              /* 聊天窗太宽反而难读 */
+  .log, .guide, .dl { max-width: 1100px !important; }     /* 纯文字页保留可读行宽 */
+  .panel.wide { max-width: 100%; }
+  .tab-pane { max-width: 1200px; }
+  .panel.narrow { max-width: 560px; }
+  /* 活动页的 820px 是写在 <main style="..."> 里的，同样要盖掉 */
+  .main[style*="max-width"] { max-width: 1360px !important; }
+
+  /* 列表类：卡片优先左右排 */
+  #voteList, #actList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  #voteList > *, #actList > * { margin-bottom: 0 !important; }
+}
+
+/* 「我的」：宽屏两列卡片（先左右、再上下），窄屏仍是原来的一列 */
+@media (min-width: 1024px) {
+  /* 注意：.panel 是 width: min(420px, 100%) —— 写死的宽度，只给 max-width 是没用的，
+     必须把 width 也放开，否则面板还是 420px 一条（2026-10-02 就是栽在这）。
+     下面「我的」的两列卡片必须配着这条一起看。 */
+  #mePanel { width: 100% !important; max-width: 1200px !important; }
+  #mePanel .me-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 34px;
+    align-items: start;
+  }
+  #mePanel .me-grid-2 > .me-sec:first-child { grid-column: 1 / -1; }   /* 账号信息整行 */
+}
+/* 分组之间用细线分隔（原来是一条条 height:1px 的 div，改成分组自己的上边框，
+   这样在网格里也能自然对齐） */
+.me-sec { border-top: 1px solid var(--border); padding-top: 18px; margin-top: 18px; }
+.me-sec:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+
+/* 页头高度统一：有登录信息（用户胶囊 + 登出按钮）的页面本来就有 66px，
+   而「天气」这类页面的 .auth-area 是空的，头就矮一截，切页面时看着跳。
+   给个下限，所有页面页头一样高。 */
+.header { min-height: 66px; }

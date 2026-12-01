@@ -25,14 +25,20 @@ function addDays(d, n) {
 function getEffectiveDate(now = new Date()) {
   const d = new Date(now);
   const today = ymd(d);
-  // 管理员"今日默认显示"覆盖（仅当天生效）
   const s = store.getSettings();
-  if (s.overrideOn === today && s.overrideMemoDate) {
+  /* 管理员"默认显示"覆盖。v2.34 起可以一次设**一段日期**（overrideFrom ~ overrideTo），
+   * 长假里连着几天都默认显示同一天的作业，不用每天来手动设一次。
+   * 旧数据只有 overrideOn（单日）—— 直接当成 from = to = 那一天读，不需要迁移。 */
+  const from = s.overrideFrom || s.overrideOn || '';
+  const to = s.overrideTo || s.overrideOn || '';
+  if (from && to && s.overrideMemoDate && today >= from && today <= to) {
     return {
       date: s.overrideMemoDate,
       isToday: s.overrideMemoDate === today,
       overrideActive: true,
       overrideDate: s.overrideMemoDate,
+      overrideFrom: from,
+      overrideTo: to,
     };
   }
   if (d.getHours() < config.DAILY_RESET_HOUR) {
@@ -47,16 +53,24 @@ function getYesterday(now = new Date()) { return ymd(addDays(new Date(now), -1))
 function getMemoByDate(date) {
   const rows = store.getMemosByDate(date);
   const map = {};
-  for (const s of SUBJECTS) map[s] = { content: '', last_editor: '', last_edit_time: '' };
-  rows.forEach(r => { map[r.subject] = { content: r.content, last_editor: r.last_editor, last_edit_time: r.last_edit_time }; });
+  for (const s of SUBJECTS) map[s] = { content: '', last_editor: '', last_edit_time: '', attachments: [] };
+  rows.forEach(r => {
+    map[r.subject] = {
+      content: r.content, last_editor: r.last_editor, last_edit_time: r.last_edit_time,
+      attachments: Array.isArray(r.attachments) ? r.attachments : [],
+    };
+  });
   return map;
 }
 
 function getMemoSubject(date, subject) {
   const m = store.getMemo(date, subject);
   return m
-    ? { content: m.content, last_editor: m.last_editor, last_edit_time: m.last_edit_time }
-    : { content: '', last_editor: '', last_edit_time: '' };
+    ? {
+      content: m.content, last_editor: m.last_editor, last_edit_time: m.last_edit_time,
+      attachments: Array.isArray(m.attachments) ? m.attachments : [],
+    }
+    : { content: '', last_editor: '', last_edit_time: '', attachments: [] };
 }
 
 // 富文本白名单消毒：仅保留 span 的 color/background-color、br、b/i/u、div
@@ -74,20 +88,41 @@ function sanitize(content) {
   });
 }
 
+// HTML → 纯文本（br/div 转换行），再去掉全部空白（含 &nbsp;/全角空格），用于"是否有实际内容"判断
+function plainTextOf(html) {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<div[^>]*>/gi, '\n')
+    .replace(/<\/div>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/[\s 　]/g, '');
+}
+
 function saveMemo(date, subject, content, editorName) {
-  const clean = sanitize(content);
+  let clean = sanitize(content);
+  // 只剩空格/换行/空标签等无实际文字 → 归零为空（识别为无作业，前端不显示勾选框）
+  if (!plainTextOf(clean)) clean = '';
   const now = new Date().toLocaleString('zh-CN', { hour12: false });
+  // 撤销编辑：保存前把旧版本压入历史（内容有变化才记，最多保留 10 版）
+  const old = store.getMemo(date, subject);
+  if (old && (old.content || '') !== clean) {
+    store.pushHistory(date, subject, { content: old.content || '', editor: old.last_editor || '', time: old.last_edit_time || '' }, 10);
+  }
   store.upsertMemo(date, subject, { content: clean, last_editor: editorName, last_edit_time: now });
   return clean;
 }
 
 function listMemoDates() { return store.memoDates(); }
 
-// 启动时清理过期覆盖（overrideOn 不是今天则删除）
+// 启动时清理过期覆盖（生效区间已经过完了才删；区间内跨天不动它）
 function clearExpiredOverride(now = new Date()) {
   const s = store.getSettings();
-  if (s.overrideOn && s.overrideOn !== ymd(now)) {
-    store.updateSettings({ overrideOn: '', overrideMemoDate: '' });
+  const from = s.overrideFrom || s.overrideOn || '';
+  const to = s.overrideTo || s.overrideOn || '';
+  if (!from && !to) return;
+  if (to && ymd(now) > to) {
+    store.updateSettings({ overrideOn: '', overrideFrom: '', overrideTo: '', overrideMemoDate: '' });
   }
 }
 
@@ -104,6 +139,8 @@ function clearExpiredOverride(now = new Date()) {
 function diffDays(a, b) { // a-b 的天数
   return Math.round((new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / 86400000);
 }
+// ISO 星期：周一=1 … 周日=7
+function isoWeekday(d) { const w = new Date(d).getDay(); return w === 0 ? 7 : w; }
 function getTermInfo(now = new Date()) {
   const s = store.getSettings();
   const start = s.termStart, end = s.termEnd;
@@ -114,8 +151,11 @@ function getTermInfo(now = new Date()) {
   const totalDays = diffDays(end, start) + 1;
   if (totalDays < 1) return { configured: false };
   const dayNo = diffDays(today, start) + 1;
-  const week = Math.max(1, Math.ceil(dayNo / 7));
-  const weekDay = ((dayNo - 1) % 7) + 1;
+  // 一周从星期一开始：第 1 周 = 开学日所在的那一周（周一~周日），此后每周一进入下一周
+  const startOffset = isoWeekday(new Date(start + 'T00:00:00')) - 1; // 开学日是周几（0=周一）
+  const week = Math.max(1, Math.floor((dayNo - 1 + startOffset) / 7) + 1);
+  // 星期几：按日历（周一=1…周日=7），与"一周第一天是星期一"一致
+  const weekDay = isoWeekday(now);
   const progress = Math.max(0, Math.min(1, dayNo / totalDays));
   return {
     configured: true,

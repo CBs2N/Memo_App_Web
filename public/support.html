@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>技术支持 · 高一（11）班</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%9F%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#5b7cfa">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
+  <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <style>
+    .sup-wrap { max-width: 860px; margin: 0 auto; }
+    /* 工具栏（编辑入口） */
+    .sup-toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 4px; min-height: 36px; }
+    .sup-toolbar .btn { margin: 0; }
+
+    /* ---- 展示视图 ---- */
+    .sup-hero { text-align: center; padding: 20px 0 6px; animation: fadeUp .5s ease both; }
+    .sup-avatar {
+      width: 88px; height: 88px; margin: 0 auto 14px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 38px; color: #fff;
+      background: linear-gradient(135deg, var(--primary), #8f6ff0);
+      box-shadow: 0 8px 22px rgba(91,124,250,.35);
+    }
+    .sup-name { font-size: 32px; font-weight: 900; letter-spacing: 2px; }
+    .sup-role {
+      display: inline-flex; align-items: center; gap: 6px; margin-top: 10px;
+      background: linear-gradient(120deg, var(--primary), var(--primary-deep));
+      color: #fff; font-size: 13px; font-weight: 700;
+      padding: 4px 14px; border-radius: 20px;
+    }
+    .sup-tagline { color: var(--muted); font-size: 14px; margin-top: 12px; }
+
+    .sup-contacts {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px; margin: 22px 0 6px;
+    }
+    .sup-contact {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px 14px; text-align: center; box-shadow: var(--shadow);
+      transition: transform .18s, box-shadow .18s, border-color .18s;
+      animation: cardIn .4s ease both;
+      cursor: pointer; text-decoration: none; color: inherit;
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+    }
+    .sup-contact:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); border-color: #c8d5fb; }
+    .sup-contact .c-icon { font-size: 28px; line-height: 1; }
+    .sup-contact .c-label { font-size: 12px; color: var(--muted); }
+    .sup-contact .c-value { font-size: 14px; font-weight: 700; color: var(--text); word-break: break-all; }
+    .sup-contact .c-copy { font-size: 11px; color: var(--primary); opacity: .8; }
+    .sup-contact:nth-child(1) { animation-delay: .05s; }
+    .sup-contact:nth-child(2) { animation-delay: .1s; }
+    .sup-contact:nth-child(3) { animation-delay: .15s; }
+    .sup-contact:nth-child(4) { animation-delay: .2s; }
+    html[data-theme="dark"] .sup-contact { background: #1e2534; }
+
+    .sup-section { margin-top: 22px; }
+    .sup-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px 22px; box-shadow: var(--shadow); line-height: 1.9;
+    }
+    .sup-card .lead { font-size: 15px; color: var(--text); }
+    .sup-sub { font-weight: 800; font-size: 15px; margin: 16px 0 4px; color: var(--primary); }
+    .sup-sub:first-child { margin-top: 0; }
+    .sup-badge-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .sup-badge {
+      background: #eef3ff; color: var(--primary); border: 1px solid #d5e0ff;
+      font-size: 13px; font-weight: 600; padding: 4px 13px; border-radius: 18px;
+    }
+    html[data-theme="dark"] .sup-badge { background: #1c2a44; border-color: #2c4a7a; }
+
+    .proj-card {
+      background: linear-gradient(135deg, rgba(91,124,250,.1), rgba(143,111,240,.08));
+      border: 1px solid #c8d5fb; border-radius: 16px; padding: 18px 20px;
+      margin-top: 10px; box-shadow: var(--shadow);
+    }
+    .proj-card .proj-title { font-weight: 800; font-size: 16px; color: var(--primary); }
+    .proj-card .proj-tags { margin-top: 8px; }
+    html[data-theme="dark"] .proj-card { background: #1a2233; border-color: #2c4a7a; }
+
+    .sup-note { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; }
+
+    /* ---- 编辑视图 ---- */
+    .sup-edit { max-width: 780px; margin: 0 auto; }
+    .sup-edit .field textarea {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 11px;
+      font-size: 15px; background: #fff; transition: border-color .15s, box-shadow .15s;
+      font-family: inherit; resize: vertical; box-sizing: border-box;
+    }
+    html[data-theme="dark"] .sup-edit .field textarea { background: #1c2333; border-color: #35405c; color: var(--text); }
+    .sup-edit .form-divider { height: 1px; background: var(--border); margin: 22px 0; }
+    .sup-edit .form-sub { font-weight: 800; font-size: 15px; color: var(--primary); margin: 18px 0 12px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .sup-edit .form-sub .btn { margin: 0; }
+    .ce-item {
+      border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px;
+      background: rgba(255,255,255,.55);
+    }
+    html[data-theme="dark"] .ce-item { background: rgba(30,37,52,.6); }
+    .ce-item .row1 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .ce-item .row2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    .ce-item input {
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;
+      background: #fff; color: var(--text); min-width: 0; box-sizing: border-box;
+    }
+    html[data-theme="dark"] .ce-item input { background: #1c2333; border-color: #35405c; }
+    .ce-icon { width: 56px; text-align: center; }
+    .ce-label { flex: 0 0 130px; }
+    .ce-value { flex: 1 1 160px; }
+    .ce-url { flex: 1 1 180px; }
+    .ce-note { flex: 0 0 110px; }
+    .ce-del { flex-shrink: 0; }
+    .ie-text { min-height: 74px; }
+    .sup-edit .edit-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+    .sup-edit .edit-actions .btn { margin: 0; flex: 1; }
+    .sup-edit .field label .hint { color: var(--muted); font-weight: 400; }
+  </style>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <header class="header">
+    <div class="brand"><a href="/" style="color:inherit">← 返回主页</a></div>
+    <div class="title" style="font-size:18px">技术支持</div>
+    <div class="auth-area" id="authArea"></div>
+  </header>
+
+  <main class="main sup-wrap">
+    <!-- 工具栏：编辑按钮（仅超管可见）/ 编辑态保存与取消 -->
+    <div class="sup-toolbar">
+      <button class="btn btn-ghost" id="editBtn" hidden title="编辑本页全部内容">✏️ 编辑本页</button>
+    </div>
+
+    <!-- ====== 展示视图 ====== -->
+    <div id="viewRoot">
+      <div class="sup-hero">
+        <div class="sup-avatar" id="vAvatar">🛟</div>
+        <div class="sup-name" id="vName">—</div>
+        <div><span class="sup-role" id="vRole"></span></div>
+        <div class="sup-tagline" id="vTagline"></div>
+      </div>
+      <div class="sup-contacts" id="vContacts"></div>
+      <div class="sup-section" id="vIntroSec" hidden>
+        <div class="sup-card" id="vIntro"></div>
+      </div>
+      <div class="sup-section" id="vSkillsSec" hidden>
+        <div class="sup-card">
+          <div class="sup-sub">🎯 擅长方向</div>
+          <div class="sup-badge-list" id="vSkills"></div>
+        </div>
+      </div>
+      <div class="sup-section" id="vProjSec" hidden>
+        <div class="sup-card">
+          <div class="sup-sub">🧪 项目实践</div>
+          <div class="proj-card" id="vProj"></div>
+        </div>
+      </div>
+      <div class="sup-note">本页内容由维护者编辑 · Powered By CBs2N · <span id="version"></span></div>
+    </div>
+
+    <!-- ====== 编辑视图（仅超管） ====== -->
+    <div class="sup-edit" id="editRoot" hidden>
+      <div class="alert info" style="margin-bottom:16px">编辑后点「保存」，改动立即对所有人生效；「恢复默认」将清除全部自定义内容。</div>
+
+      <div class="form-sub">👤 基本信息</div>
+      <div class="field"><label>姓名</label><input id="eName" maxlength="30"></div>
+      <div class="field"><label>职位 / 头衔</label><input id="eRole" maxlength="60" placeholder="如：电教委员 · 网站维护者"></div>
+      <div class="field"><label>一句话简介（副标题）</label><input id="eTagline" maxlength="200"></div>
+
+      <div class="form-divider"></div>
+      <div class="form-sub">📇 联系方式 <button class="btn btn-ghost" id="eAddContact" type="button">＋ 添加联系方式</button></div>
+      <div id="eContacts"></div>
+      <div class="alert info" style="font-size:12px;margin-top:4px">每个联系方式 5 项：图标(emoji) / 名称 / 内容 / 链接URL（填了可点击跳转，留空则点击复制内容）/ 提示文字。</div>
+
+      <div class="form-divider"></div>
+      <div class="form-sub">📝 个人介绍（每段一个输入框） <button class="btn btn-ghost" id="eAddPara" type="button">＋ 添加段落</button></div>
+      <div id="eIntro"></div>
+
+      <div class="form-divider"></div>
+      <div class="form-sub">🎯 擅长方向</div>
+      <div class="field"><label>标签（每行一个）<span class="hint">—— 每行将显示为一个圆角标签</span></label>
+        <textarea id="eSkills" rows="5"></textarea>
+      </div>
+
+      <div class="form-divider"></div>
+      <div class="form-sub">🧪 项目实践（无则留空标题即可隐藏）</div>
+      <div class="field"><label>项目标题</label><input id="eProjTitle" maxlength="80"></div>
+      <div class="field"><label>副标题 / 说明</label><input id="eProjSub" maxlength="120"></div>
+      <div class="field"><label>项目描述</label><textarea id="eProjDesc" rows="4" maxlength="2000"></textarea></div>
+      <div class="field"><label>技术标签（每行一个）</label><textarea id="eProjTags" rows="2"></textarea></div>
+
+      <div style="height:16px"></div>
+      <div class="edit-actions">
+        <button class="btn btn-primary" id="eSave">💾 保存</button>
+        <button class="btn btn-ghost" id="eCancel">取消</button>
+        <button class="btn btn-danger" id="eReset" style="flex:0 0 auto">恢复默认</button>
+      </div>
+      <div id="eMsg" style="margin-top:12px"></div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div style="display:flex;gap:10px;justify-self:start;flex-wrap:wrap">
+      <a class="btn-ghost btn" href="/guide.html">使用说明</a>
+      <a class="btn-ghost btn" href="/changelog.html">更新日志</a>
+    </div>
+    <div class="power">Powered By CBs2N · <span id="ver"></span></div>
+    <div></div>
+  </footer>
+
+  <script src="/js/common.js?v=v2.37"></script>
+  <script>
+    ensureThemeUI();
+    document.getElementById('version').textContent = App.VERSION;
+    document.getElementById('ver').textContent = App.VERSION;
+
+    // 属性内插值：escapeText 不转义引号，这里补上
+    const escAttr = s => escapeText(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    // ===== 默认内容（后端无自定义时兜底） =====
+    const DEFAULT_PROFILE = {
+      name: '班级平台维护者',
+      role: '网站维护者',
+      tagline: '遇到问题请联系本班电教委员',
+      contacts: [],
+      intro: ['本平台由班级同学自主维护，用于作业、课表与班级事务管理。'],
+      skills: [],
+      project: { title: '', subtitle: '', desc: '', tags: [] },
+    };
+
+
+    let profile = DEFAULT_PROFILE;
+    let me = null;
+    let editing = false;
+
+    // ===== 展示渲染 =====
+    function renderView() {
+      document.getElementById('vName').textContent = profile.name;
+      document.getElementById('vRole').textContent = profile.role;
+      document.getElementById('vTagline').textContent = profile.tagline;
+      document.getElementById('vAvatar').textContent = (profile.name || '?').trim().charAt(0) || '🛟';
+
+      const contacts = Array.isArray(profile.contacts) ? profile.contacts : [];
+      document.getElementById('vContacts').innerHTML = contacts.map(c => {
+        const inner =
+          `<span class="c-icon">${escapeText(c.icon || '🔗')}</span>` +
+          `<span class="c-label">${escapeText(c.label || '')}</span>` +
+          `<span class="c-value">${escapeText(c.value || '')}</span>` +
+          `<span class="c-copy">${escapeText(c.note || (c.url ? '打开 →' : '点击复制'))}</span>`;
+        const url = (c.url || '').trim();
+        if (url) return `<a class="sup-contact" href="${escAttr(url)}" target="_blank" rel="noopener" title="点击打开">${inner}</a>`;
+        return `<div class="sup-contact" data-copy="${escAttr(c.value || '')}" title="点击复制">${inner}</div>`;
+      }).join('');
+
+      // 介绍
+      const intro = Array.isArray(profile.intro) ? profile.intro.filter(Boolean) : [];
+      const introSec = document.getElementById('vIntroSec');
+      introSec.hidden = !intro.length;
+      document.getElementById('vIntro').innerHTML = intro.map(p =>
+        `<p class="lead" style="margin:0 0 8px">${escapeText(p)}</p>`).join('');
+
+      // 擅长
+      const skills = Array.isArray(profile.skills) ? profile.skills.filter(Boolean) : [];
+      document.getElementById('vSkillsSec').hidden = !skills.length;
+      document.getElementById('vSkills').innerHTML = skills.map(s =>
+        `<span class="sup-badge">${escapeText(s)}</span>`).join('');
+
+      // 课题
+      const proj = profile.project;
+      const hasProj = proj && (proj.title || proj.desc);
+      document.getElementById('vProjSec').hidden = !hasProj;
+      if (hasProj) {
+        const tags = Array.isArray(proj.tags) ? proj.tags.filter(Boolean) : [];
+        document.getElementById('vProj').innerHTML =
+          `<div class="proj-title">${escapeText(proj.title || '项目')}</div>` +
+          (proj.subtitle ? `<div style="color:var(--muted);font-size:13px;margin-top:2px">${escapeText(proj.subtitle)}</div>` : '') +
+          (proj.desc ? `<p style="margin:10px 0 0">${escapeText(proj.desc)}</p>` : '') +
+          (tags.length ? `<div class="sup-badge-list proj-tags">${tags.map(t => `<span class="sup-badge">${escapeText(t)}</span>`).join('')}</div>` : '');
+      }
+
+      // 复制绑定
+      document.querySelectorAll('.sup-contact[data-copy]').forEach(el => {
+        el.onclick = () => copyText(el.dataset.copy, el.querySelector('.c-copy'));
+      });
+    }
+
+    function copyText(text, tipEl) {
+      const done = () => {
+        const old = tipEl ? tipEl.textContent : '';
+        if (tipEl) tipEl.textContent = '✓ 已复制';
+        toast(`已复制：${text}`, 1500);
+        setTimeout(() => { if (tipEl) tipEl.textContent = old; }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else fallbackCopy(text, done);
+    }
+    function fallbackCopy(text, done) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        done();
+      } catch (_) { toast('复制失败，请手动复制'); }
+    }
+
+    // ===== 编辑表单 =====
+    function renderEdit() {
+      document.getElementById('eName').value = profile.name || '';
+      document.getElementById('eRole').value = profile.role || '';
+      document.getElementById('eTagline').value = profile.tagline || '';
+      renderContactRows();
+      renderIntroRows();
+      document.getElementById('eSkills').value = (Array.isArray(profile.skills) ? profile.skills : []).join('\n');
+      const proj = profile.project || {};
+      document.getElementById('eProjTitle').value = proj.title || '';
+      document.getElementById('eProjSub').value = proj.subtitle || '';
+      document.getElementById('eProjDesc').value = proj.desc || '';
+      document.getElementById('eProjTags').value = (Array.isArray(proj.tags) ? proj.tags : []).join('\n');
+      document.getElementById('eMsg').innerHTML = '';
+    }
+
+    function contactRow(c) {
+      c = c || {};
+      const row = document.createElement('div');
+      row.className = 'ce-item';
+      row.innerHTML = `
+        <div class="row1">
+          <input class="ce-icon" placeholder="图标" maxlength="8" value="${escAttr(c.icon || '')}">
+          <input class="ce-label" placeholder="名称（如：微信号）" maxlength="30" value="${escAttr(c.label || '')}">
+          <input class="ce-value" placeholder="内容" maxlength="200" value="${escAttr(c.value || '')}">
+          <button class="btn btn-danger ce-del" type="button">✕</button>
+        </div>
+        <div class="row2">
+          <input class="ce-url" placeholder="链接URL（可留空=点击复制）" maxlength="500" value="${escAttr(c.url || '')}">
+          <input class="ce-note" placeholder="提示文字" maxlength="60" value="${escAttr(c.note || '')}">
+        </div>`;
+      row.querySelector('.ce-del').onclick = () => row.remove();
+      return row;
+    }
+    function renderContactRows() {
+      const box = document.getElementById('eContacts');
+      box.innerHTML = '';
+      (Array.isArray(profile.contacts) && profile.contacts.length ? profile.contacts : [{}]).forEach(c => box.appendChild(contactRow(c)));
+    }
+
+    function paraRow(text) {
+      const wrap = document.createElement('div');
+      wrap.style.marginBottom = '10px';
+      const ta = document.createElement('textarea');
+      ta.className = 'ie-text';
+      ta.value = text || '';
+      ta.placeholder = '输入一段介绍…';
+      ta.maxLength = 2000;
+      const del = document.createElement('button');
+      del.className = 'btn btn-danger';
+      del.type = 'button';
+      del.style.cssText = 'margin-top:6px;padding:5px 12px;font-size:13px';
+      del.textContent = '删除此段';
+      del.onclick = () => wrap.remove();
+      wrap.appendChild(ta);
+      wrap.appendChild(del);
+      return wrap;
+    }
+    function renderIntroRows() {
+      const box = document.getElementById('eIntro');
+      box.innerHTML = '';
+      (Array.isArray(profile.intro) && profile.intro.length ? profile.intro : ['']).forEach(t => box.appendChild(paraRow(t)));
+    }
+
+    function enterEdit() {
+      if (!me || (me.roleLevel || 0) < 2) { toast('权限不足：仅超级管理员可编辑'); return; }
+      renderEdit();
+      editing = true;
+      document.getElementById('viewRoot').hidden = true;
+      document.getElementById('editRoot').hidden = false;
+      document.getElementById('editBtn').hidden = true;
+      document.getElementById('editRoot').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function exitEdit() {
+      editing = false;
+      document.getElementById('viewRoot').hidden = false;
+      document.getElementById('editRoot').hidden = true;
+      document.getElementById('editBtn').hidden = !(me && (me.roleLevel || 0) >= 2);
+    }
+
+    function collect() {
+      const val = id => (document.getElementById(id).value || '').trim();
+      const contactRows = [...document.querySelectorAll('#eContacts .ce-item')];
+      return {
+        name: val('eName'),
+        role: val('eRole'),
+        tagline: val('eTagline'),
+        contacts: contactRows.map(r => ({
+          icon: r.querySelector('.ce-icon').value.trim(),
+          label: r.querySelector('.ce-label').value.trim(),
+          value: r.querySelector('.ce-value').value.trim(),
+          url: r.querySelector('.ce-url').value.trim(),
+          note: r.querySelector('.ce-note').value.trim(),
+        })).filter(c => c.label || c.value),
+        intro: [...document.querySelectorAll('#eIntro .ie-text')].map(t => t.value.trim()).filter(Boolean),
+        skills: document.getElementById('eSkills').value.split('\n').map(s => s.trim()).filter(Boolean),
+        project: {
+          title: val('eProjTitle'),
+          subtitle: val('eProjSub'),
+          desc: document.getElementById('eProjDesc').value.trim(),
+          tags: document.getElementById('eProjTags').value.split('\n').map(s => s.trim()).filter(Boolean),
+        },
+      };
+    }
+
+    async function saveEdit() {
+      const msg = document.getElementById('eMsg');
+      msg.innerHTML = '';
+      const data = collect();
+      if (!data.name) { msg.innerHTML = '<div class="alert">姓名不能为空</div>'; return; }
+      try {
+        const r = await api('/api/support', { method: 'PUT', body: JSON.stringify({ profile: data }) });
+        profile = r.profile || data;
+        renderView();
+        exitEdit();
+        toast('已保存 ✓');
+      } catch (e) { msg.innerHTML = `<div class="alert">${escapeText(e.message)}</div>`; }
+    }
+
+    async function resetEdit() {
+      if (!confirm('确定恢复默认介绍吗？将清除所有自定义内容。')) return;
+      try {
+        await api('/api/support', { method: 'PUT', body: JSON.stringify({ profile: null }) });
+        profile = DEFAULT_PROFILE;
+        renderView();
+        exitEdit();
+        toast('已恢复默认内容');
+      } catch (e) { toast(e.message); }
+    }
+
+    // ===== 事件 =====
+    function bind() {
+      document.getElementById('editBtn').onclick = enterEdit;
+      document.getElementById('eSave').onclick = saveEdit;
+      document.getElementById('eCancel').onclick = exitEdit;
+      document.getElementById('eReset').onclick = resetEdit;
+      document.getElementById('eAddContact').onclick = () => document.getElementById('eContacts').appendChild(contactRow({}));
+      document.getElementById('eAddPara').onclick = () => document.getElementById('eIntro').appendChild(paraRow(''));
+      // authArea 登录/登出
+      const area = document.getElementById('authArea');
+      if (me) {
+        area.innerHTML = `<span class="user-chip">${escapeText(me.displayName)} <em>· ${escapeText(roleText(me.roleLevel))}</em></span>
+          <button class="btn-ghost btn" id="logoutBtn">登出</button>`;
+        document.getElementById('logoutBtn').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+      } else {
+        area.innerHTML = `<a class="btn-primary btn" href="/login.html">登录</a>`;
+      }
+    }
+
+    // ===== 初始化 =====
+    (async function init() {
+      renderView(); // 先用默认内容立刻展示，避免白屏
+      try {
+        const { user } = await api('/api/me');
+        me = user;
+      } catch (_) { me = null; }
+      bind();
+      if (me && (me.roleLevel || 0) >= 2) document.getElementById('editBtn').hidden = false;
+      try {
+        const r = await api('/api/support');
+        if (r.profile) { profile = r.profile; renderView(); }
+      } catch (_) { /* 读取失败用默认 */ }
+    })();
+  </script>
+  <script src="/js/nav.js?v=v2.37"></script>
+</body>
+</html>

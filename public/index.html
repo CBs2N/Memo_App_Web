@@ -11,77 +11,448 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="备忘录">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
   <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <style>
+    /* ===== 门户布局：左侧导航栏 + 右侧内容区 ===== */
+    .portal { display: flex; min-height: 100vh; }
+
+    /* ---- 侧边栏 ---- */
+    .side {
+      width: 240px; flex: 0 0 240px; position: sticky; top: 0; height: 100vh;
+      display: flex; flex-direction: column; overflow-y: auto; z-index: 5;
+      background: rgba(255,255,255,.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-right: 1px solid var(--border); padding: 18px 13px 14px;
+    }
+    html[data-theme="dark"] .side { background: rgba(23,30,46,.92); }
+    .side-brand { text-align: center; padding: 8px 8px 14px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .side-brand .logo { font-size: 34px; line-height: 1; }
+    .side-brand .name { font-size: 20px; font-weight: 900; letter-spacing: 2px; margin-top: 7px; }
+    .side-brand .sub { font-size: 11px; color: var(--muted); margin-top: 4px; letter-spacing: 2px; }
+
+    .side-nav { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+    .side-label {
+      font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 3px;
+      padding: 13px 12px 5px;
+    }
+    .side-link {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; color: var(--text); transition: all .16s ease;
+    }
+    .side-link .ico { font-size: 17px; width: 22px; text-align: center; flex-shrink: 0; }
+    .side-link:hover {
+      background: var(--primary-soft); color: var(--primary-deep); transform: translateX(3px);
+    }
+    .side-link.admin-link { color: var(--danger); }
+    .side-link.admin-link:hover { background: #fde8eb; color: var(--danger); }
+
+    .side-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .side-foot .btn { width: 100%; }
+    .side-foot .user-chip { justify-content: center; width: 100%; }
+
+    /* ---- 右侧内容区 ---- */
+    .content { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; z-index: 1; }
+    /* 主页以信息密度优先：原来 30/34 的内边距和 44px 班名大字都收掉，
+       一屏里尽量多放内容（班名侧边栏已经有了，主页再来一遍纯属浪费）。 */
+    .content-inner { width: 100%; max-width: 880px; margin: 0 auto; padding: 18px 26px 20px; flex: 1; }
+    /* 节日祝福横幅 */
+    .festival-banner {
+      margin: 0 auto 4px; max-width: 520px; text-align: center;
+      padding: 13px 26px; border-radius: 32px;
+      font-size: 21px; font-weight: 900; letter-spacing: 3px;
+      background: linear-gradient(120deg, rgba(255,107,107,.14), rgba(254,202,87,.16));
+      border: 1px solid rgba(254,202,87,.45); color: #c0392b;
+      box-shadow: 0 4px 18px rgba(254,202,87,.18);
+      animation: fadeUp .5s ease both;
+    }
+    html[data-theme="dark"] .festival-banner { background: #3a2f14; border-color: #6b551f; color: #ffd77a; }
+    @media (max-width: 880px) { .festival-banner { font-size: 17px; padding: 11px 18px; margin-top: 12px; } }
+    /* 公告附件徽标与"详情"提示 */
+    .ann-att-badge {
+      display: inline-block; font-size: 11px; font-weight: 800; color: #4364e8;
+      background: #e9efff; border: 1px solid #d3ddfd; border-radius: 12px;
+      padding: 0 8px; margin-left: 8px; vertical-align: 1px;
+    }
+    html[data-theme="dark"] .ann-att-badge { background: #232c40; border-color: #35405c; color: #a9bcff; }
+    .ann-open-hint { float: right; font-size: 12px; color: var(--muted); font-weight: 400; }
+    /* 公告详情模态 */
+    .ann-backdrop {
+      position: fixed; inset: 0; background: rgba(23,30,46,.4);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center; z-index: 90; padding: 20px;
+      animation: fadeIn .22s ease both;
+    }
+    .ann-backdrop[hidden] { display: none; }
+    .ann-modal {
+      background: var(--card); border-radius: 18px; width: min(680px, 100%);
+      max-height: 86vh; display: flex; flex-direction: column;
+      box-shadow: 0 24px 70px rgba(0,0,0,.3); animation: fadeUp .3s ease both; overflow: hidden;
+    }
+    .ann-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 18px 22px 14px; border-bottom: 1px solid var(--border);
+    }
+    .ann-title { font-size: 19px; font-weight: 800; line-height: 1.4; }
+    .ann-close {
+      flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; border: none;
+      background: rgba(127,140,170,.12); color: var(--muted); font-size: 18px; cursor: pointer; line-height: 1;
+    }
+    .ann-close:hover { background: var(--danger); color: #fff; }
+    .ann-body { padding: 16px 22px; overflow-y: auto; }
+    .ann-content {
+      white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.8; color: var(--text);
+    }
+    .ann-atts-title { font-size: 13px; font-weight: 700; color: var(--muted); margin: 16px 0 8px; }
+    .ann-atts { display: flex; gap: 12px; flex-wrap: wrap; }
+    .ann-att-img { position: relative; width: 132px; }
+    .ann-att-img img {
+      width: 132px; height: 132px; object-fit: cover; border-radius: 12px;
+      border: 1px solid var(--border); display: block;
+    }
+    .ann-att-name { font-size: 12px; margin-top: 4px; text-align: center; word-break: break-all; color: var(--text); }
+    .ann-att-name .dim, .dim { color: var(--muted); }
+    .ann-att-file { position: relative; }
+    .ann-att-file > a {
+      display: flex; gap: 10px; align-items: center; width: 250px; box-sizing: border-box;
+      background: rgba(127,140,170,.06); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      transition: border-color .15s, transform .15s;
+    }
+    .ann-att-file > a:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .ann-att-ico { font-size: 26px; line-height: 1; }
+    .ann-att-fileinfo { font-size: 13px; color: var(--text); word-break: break-all; line-height: 1.5; }
+    .ann-att-del {
+      position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%;
+      border: none; background: var(--danger); color: #fff; cursor: pointer; font-size: 13px; line-height: 1; padding: 0;
+    }
+    .ann-meta {
+      padding: 12px 22px; border-top: 1px solid var(--border);
+      font-size: 12.5px; color: var(--muted);
+    }
+    @media (max-width: 640px) {
+      .ann-att-img, .ann-att-img img { width: 104px; }
+      .ann-att-img img { height: 104px; }
+      .ann-att-file > a { width: 100%; }
+    }
+    .portal-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 14px 34px; border-top: 1px solid var(--border);
+      background: rgba(255,255,255,.7); backdrop-filter: blur(10px);
+    }
+    html[data-theme="dark"] .portal-footer { background: rgba(23,30,46,.8); }
+    .portal-footer .power { font-size: 13px; color: var(--muted); }
+
+    /* ===== 主页内容块：顺序与显隐来自 /api/home-layout（后台「主页布局」） ===== */
+    .home-blocks { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+    .hb { animation: fadeUp .35s ease both; }
+    /* 倒计时那排药丸自带 22px 下边距，放进块里由块的间距统一管 */
+    .hb .countdown-row { margin: 0; }
+    /* 顶部小条：问候语 / 倒计时 / 学期进度 挨着排时并成一行（见 home.js 的 STRIP_KEYS）。
+       它们各自只有一行内容，单独占一整行太浪费，并起来信息密度高得多。 */
+    .hb-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+    .hb-strip .hb { margin: 0; display: flex; align-items: center; }
+    .hb-strip .hb-body { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+    .hb-strip .greet-pill { padding: 5px 13px; font-size: 13.5px; }
+    .hb-strip .countdown-row { gap: 8px; justify-content: flex-start; }
+    .hb-strip .cd-pill { padding: 5px 12px; border-radius: 13px; gap: 7px; }
+    .hb-strip .cd-label { font-size: 13px; }
+    .hb-strip .cd-days { font-size: 13.5px; }
+    .hb-strip .term-line { font-size: 13px; gap: 9px; justify-content: flex-start; }
+    .hb-strip .term-bar { width: 86px; height: 7px; }
+    .hb-title {
+      font-size: 17px; font-weight: 800; margin: 0 0 10px;
+      border-left: 4px solid var(--primary); padding-left: 10px;
+    }
+    .hb-center { text-align: center; }
+    .hb-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 16px; box-shadow: var(--shadow);
+    }
+    /* 文字块 */
+    .hb-text { white-space: pre-wrap; word-break: break-word; font-size: 14.5px; line-height: 1.75; }
+    /* 链接块 */
+    .hb-link {
+      display: flex; align-items: center; gap: 12px;
+      transition: transform .15s, border-color .15s, box-shadow .15s;
+    }
+    a.hb-link:hover { transform: translateY(-2px); border-color: #c8d5fb; box-shadow: var(--shadow-lg); }
+    .hb-link-ico { font-size: 24px; line-height: 1; flex-shrink: 0; }
+    .hb-link-name { font-size: 15px; font-weight: 800; }
+    .hb-link-desc { font-size: 12.5px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+    .hb-link-go { margin-left: auto; font-size: 12px; color: var(--primary); flex-shrink: 0; }
+    .hb-link.is-bad .hb-link-go { color: var(--danger); }
+    html[data-theme="dark"] a.hb-link:hover { border-color: #46536f; }
+
+    /* ---- 生日看板：只有今天有人过生日才出现（见 home.js loadBirthday） ---- */
+    .bd-box {
+      background: linear-gradient(135deg, rgba(255,138,180,.13), rgba(254,202,87,.13));
+      border: 1px solid rgba(255,138,180,.42); border-radius: 14px;
+      padding: 13px 16px; box-shadow: var(--shadow);
+    }
+    html[data-theme="dark"] .bd-box { background: #33212c; border-color: #6b3a52; }
+    .bd-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .bd-cake { font-size: 22px; line-height: 1; animation: bdBounce 1.6s ease-in-out infinite; }
+    .bd-cake:nth-child(2) { animation-delay: .2s; }
+    .bd-cake:nth-child(3) { animation-delay: .4s; }
+    @keyframes bdBounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
+    .bd-who { font-size: 16px; font-weight: 800; color: #d4346e; }
+    html[data-theme="dark"] .bd-who { color: #ff9bc0; }
+    .bd-list { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .bd-wish { font-size: 13.5px; line-height: 1.7; color: var(--text); display: flex; gap: 7px; align-items: baseline; }
+    .bd-idx {
+      flex: none; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 800;
+      background: rgba(255,138,180,.22); color: #d4346e; display: inline-flex; align-items: center; justify-content: center;
+    }
+    html[data-theme="dark"] .bd-idx { color: #ff9bc0; }
+    .bd-wish.mine .bd-text { font-weight: 700; }
+    .bd-empty { font-size: 13px; color: var(--muted); }
+    .bd-form { display: flex; gap: 8px; margin-top: 11px; }
+    .bd-form input {
+      flex: 1; min-width: 0; padding: 8px 12px; font-size: 13.5px; font-family: inherit;
+      border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text);
+    }
+    .bd-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(91,124,250,.16); }
+    .bd-btn { flex: none; padding: 8px 15px; font-size: 13.5px; }
+    @media (max-width: 880px) {
+      .bd-who { font-size: 15px; }
+      .bd-form { flex-wrap: wrap; }
+      .bd-form input { flex-basis: 100%; }
+    }
+
+    /* ---- 今日作业：一科一格，整块拼在一起，格子之间**不留缝** ----
+       做法：整个网格当成一块面板（圆角 + 1px 外框 + overflow:hidden），
+       格子之间只有 1px 分隔线（容器背景色从 gap 里透出来），没有留白。
+       两个配套的取舍：
+       · 卡片不再各自留白/加阴影 —— 紧贴的卡片再"浮起来"看着就像裂开了，
+         所以 hover 改成换底色，不再位移；
+       · 行高按这一行最高的格子算（默认 stretch），短格子跟着撑满，
+         这样整块是个规整的矩形，不会出现"旁边那张卡下面空一块"。
+       格子宽度仍跟着作业量走：条目多的横着占两格、条目排两列。 */
+    .hw-sum { font-size: 12.5px; font-weight: 700; color: var(--ok); margin-bottom: 6px; text-align: right; }
+    .hw-grid {
+      display: flex; flex-wrap: wrap;
+      gap: 1px; background: var(--border);
+      border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    }
+    .hw-card {
+      display: block; background: var(--card); padding: 9px 12px;
+      transition: background .15s;
+    }
+    .hw-card:hover { background: var(--primary-soft); }
+    html[data-theme="dark"] .hw-card:hover { background: #232c40; }
+    .hw-card.is-done { background: #f3fbf6; }
+    html[data-theme="dark"] .hw-card.is-done { background: #1d2b22; }
+    /* 宽度：窄卡一份、宽卡两份（basis 和 grow 都按两份给），剩下的空间按份数摊掉 ——
+       每一行都会被填满，不会出现"右边空一块"。 */
+    .hw-card { flex: 1 1 170px; }
+    .hw-card--wide { flex: 2 1 350px; }
+    /* 只有"条目多"才分两栏；只是文字长的卡只加宽不分栏（分栏反而每栏更窄、折行更多） */
+    .hw-card--cols2 .hw-items { columns: 2; column-gap: 16px; }
+    .hw-card--cols2 .hw-item { break-inside: avoid; }   /* 一条作业别被腰斩到两列 */
+    .hw-subj {
+      font-size: 13.5px; font-weight: 800; color: var(--primary);
+      display: flex; align-items: center; gap: 5px;
+    }
+    .hw-tick { margin-left: auto; font-size: 11.5px; font-weight: 800; color: var(--ok); }
+    .hw-items { margin: 7px 0 0; padding: 0; list-style: none; }
+    .hw-item {
+      position: relative; padding-left: 15px; font-size: 13px; line-height: 1.6;
+      color: var(--text); word-break: break-word;
+    }
+    .hw-item::before { content: "·"; position: absolute; left: 5px; color: var(--muted); }
+    .hw-item.done { color: var(--muted); text-decoration: line-through; }
+    .hw-item.done::before { content: "✓"; left: 1px; color: var(--ok); }
+
+    /* ---- 今日值日 ---- */
+    .duty-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .duty-chip {
+      font-size: 13px; border-radius: 10px; padding: 5px 11px;
+      background: var(--primary-soft); border: 1px solid #dbe4fd; color: var(--primary-deep);
+    }
+    .duty-chip b { font-weight: 800; }
+    html[data-theme="dark"] .duty-chip { background: #232c40; border-color: #35405c; color: #a9bcff; }
+
+    /* ---- 公告级别（紧急 / 重要 / 通知） ---- */
+    .lv-tag {
+      display: inline-block; font-size: 11px; font-weight: 800; border-radius: 10px;
+      padding: 1px 8px; vertical-align: 1px; white-space: nowrap;
+    }
+    .lv-tag.urgent { background: #fdecea; color: #c0392b; border: 1px solid #f3c0bb; }
+    .lv-tag.important { background: #fff5e6; color: #b26a00; border: 1px solid #f2d7ab; }
+    html[data-theme="dark"] .lv-tag.urgent { background: #3d1f1f; color: #ff9b90; border-color: #6b2f2a; }
+    html[data-theme="dark"] .lv-tag.important { background: #3a2c14; color: #ffc971; border-color: #6b551f; }
+    .notice-card.lv-urgent { border-color: #f3c0bb; background: linear-gradient(180deg, #fff7f6, var(--card)); }
+    .notice-card.lv-important { border-color: #f2d7ab; background: linear-gradient(180deg, #fffaf2, var(--card)); }
+    .notice-card.lv-urgent .notice-item-title { color: #c0392b; }
+    .notice-card.lv-important .notice-item-title { color: #b26a00; }
+    html[data-theme="dark"] .notice-card.lv-urgent { border-color: #6b2f2a; }
+    html[data-theme="dark"] .notice-card.lv-important { border-color: #6b551f; }
+    html[data-theme="dark"] .notice-card.lv-urgent .notice-item-title { color: #ff9b90; }
+    html[data-theme="dark"] .notice-card.lv-important .notice-item-title { color: #ffc971; }
+
+    /* 公告详情模态：整框按级别描边 */
+    .ann-modal.lv-urgent { border: 2px solid #e74c3c; }
+    .ann-modal.lv-important { border: 2px solid #e0a34a; }
+    /* 紧急公告弹窗加一圈呼吸描边，扫一眼就知道不是普通通知 */
+    @keyframes urgentPulse {
+      0%, 100% { box-shadow: 0 24px 70px rgba(0,0,0,.3), 0 0 0 0 rgba(231,76,60,.34); }
+      50%      { box-shadow: 0 24px 70px rgba(0,0,0,.3), 0 0 0 6px rgba(231,76,60,.16); }
+    }
+    .ann-modal.lv-urgent { animation: fadeUp .3s ease both, urgentPulse 2.2s ease-in-out infinite; }
+    .ann-head .lv-tag { margin-right: 8px; }
+
+    /* 新公告弹窗（一次性把未读公告列完，不叠窗） */
+    .ann-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 22px; border-top: 1px solid var(--border);
+    }
+    .ann-foot .dim { font-size: 12.5px; }
+    .ann-pop-item { padding: 13px 0; border-bottom: 1px dashed var(--border); }
+    .ann-pop-item:first-child { padding-top: 2px; }
+    .ann-pop-item:last-child { border-bottom: none; padding-bottom: 2px; }
+    .ann-pop-title { font-size: 16px; font-weight: 800; margin: 7px 0 6px; line-height: 1.45; }
+    .ann-pop-time { font-size: 12px; color: var(--muted); }
+    .ann-pop-atts { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .ann-pop-atts a {
+      font-size: 12.5px; border: 1px solid var(--border); border-radius: 9px;
+      padding: 4px 10px; color: var(--primary); word-break: break-all;
+    }
+
+    /* ---- 移动端：侧栏变顶栏，横向滚动导航 ---- */
+    @media (max-width: 880px) {
+      .portal { flex-direction: column; }
+      .side {
+        position: static; width: 100%; flex: none; height: auto;
+        border-right: none; border-bottom: 1px solid var(--border);
+        padding: 12px 12px 10px; overflow: visible;
+      }
+      .side-brand {
+        display: flex; align-items: center; gap: 10px; text-align: left;
+        padding: 2px 6px 10px; margin-bottom: 8px;
+      }
+      .side-brand .logo { font-size: 26px; }
+      .side-brand .name { margin-top: 0; font-size: 17px; letter-spacing: 1px; }
+      .side-brand .sub { display: none; }
+      .side-nav { flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+      .side-label { display: none; }
+      .side-link { white-space: nowrap; padding: 8px 13px; background: rgba(127,140,170,.10); }
+      .side-link:hover { transform: none; }
+      .side-foot {
+        margin-top: 8px; padding-top: 10px; flex-direction: row; align-items: center;
+      }
+      .side-foot .btn { width: auto; }
+      .content-inner { padding: 20px 16px 16px; }
+      .content-inner .home-title { font-size: 34px; letter-spacing: 4px; }
+      .portal-footer { padding: 12px 16px; }
+    }
+    /* 窄屏下的主页内容块：作业卡片挤成两列会把学科名和条目都压断，直接单列 */
+    @media (max-width: 880px) {
+      .home-blocks { gap: 12px; margin-top: 12px; }
+      .hb-title { font-size: 16px; margin-bottom: 8px; }
+      .hb-card { padding: 12px 13px; }
+      /* 窄屏一列到底：每张卡各占一整行 */
+      .hw-card, .hw-card--wide { flex-basis: 100%; }
+      .hw-card--cols2 .hw-items { columns: 1; }
+      .hb-strip { gap: 7px 8px; }
+      .hb-strip .term-line { font-size: 12.5px; gap: 7px; }
+      .ann-foot { padding: 11px 16px; }
+      .ann-pop-title { font-size: 15px; }
+    }
+  </style>
 </head>
 <body>
   <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 
-  <!-- 顶部栏：登录状态 -->
-  <header class="header">
-    <div class="brand">班级门户</div>
-    <div class="title" style="font-size:18px;letter-spacing:1px">高一（11）班</div>
-    <div class="auth-area" id="authArea"></div>
-  </header>
+  <div class="portal">
+    <!-- ===== 左侧导航栏 ===== -->
+    <aside class="side">
+      <div class="side-brand">
+        <div class="logo">📝</div>
+        <div class="name">高一（11）班</div>
+        <div class="sub">班级在线平台</div>
+      </div>
 
-  <main class="main home-main">
-    <!-- 班级大标题 -->
-    <div class="home-hero">
-      <div class="home-title">高一（11）班</div>
-      <div class="greet-pill" id="greetPill">👋 你好</div>
-      <div class="term-line" id="termLine" hidden></div>
+      <nav class="side-nav">
+        <div class="side-label">学 习</div>
+        <a class="side-link" href="/ai.html"><span class="ico">🤖</span>AI 助手</a>
+        <a class="side-link" href="/memo.html"><span class="ico">📝</span>备忘录</a>
+        <a class="side-link" href="/timetable.html"><span class="ico">🗓️</span>课程表</a>
+        <a class="side-link" href="/weather.html"><span class="ico">🌤️</span>天气</a>
+
+        <div class="side-label">班 级</div>
+        <a class="side-link" href="/calendar.html"><span class="ico">📅</span>班级日历</a>
+        <a class="side-link" href="/duty.html"><span class="ico">🧹</span>值日表</a>
+        <a class="side-link" href="/funds.html"><span class="ico">💴</span>班费使用情况</a>
+        <a class="side-link" href="/vote.html"><span class="ico">🗳️</span>班级投票</a>
+        <a class="side-link" href="/activities.html"><span class="ico">🎪</span>活动接龙</a>
+        <!-- 留言墙和悄悄话已经合成一页（左边是会话列表、右边是内容区），
+             所以入口也合成一个；/wall.html 会 302 到 /messages.html#wall，老书签不会失效 -->
+        <a class="side-link" href="/messages.html"><span class="ico">💬</span>消息中心<span class="side-dot" id="dmDot" hidden></span></a>
+        <a class="side-link admin-link" href="/admin.html" id="cardAdmin" hidden><span class="ico">🛠️</span>后台管理</a>
+
+        <div class="side-label">更 多</div>
+        <a class="side-link" href="/me.html"><span class="ico">👤</span>我的</a>
+        <a class="side-link" href="/download.html"><span class="ico">💻</span>桌面版下载</a>
+        <a class="side-link" href="/guide.html"><span class="ico">📖</span>平台介绍 / 使用说明</a>
+        <a class="side-link" href="/changelog.html"><span class="ico">📜</span>更新日志</a>
+        <a class="side-link" href="/support.html"><span class="ico">🛟</span>技术支持</a>
+      </nav>
+
+      <div class="side-foot">
+        <div id="authArea"></div>
+      </div>
+    </aside>
+
+    <!-- ===== 右侧内容区 ===== -->
+    <main class="content">
+      <div class="content-inner">
+        <!-- 节日祝福是"当天的事实"，不进布局配置：不该被版式设置顺手藏掉 -->
+        <div class="festival-banner" id="festivalBanner" hidden></div>
+        <!-- 主页内容块：显示什么、谁先谁后，由后台「主页布局」决定（见 home.js 的 renderBlocks） -->
+        <div class="home-blocks" id="homeBlocks"></div>
+      </div>
+
+      <footer class="portal-footer">
+        <div class="power">Powered By CBs2N · <span id="version"></span></div>
+        <a class="btn-ghost btn" href="/finance.html">💰 收支 · 赞助</a>
+      </footer>
+    </main>
+  </div>
+
+  <!-- 公告详情模态 -->
+  <div class="ann-backdrop" id="annModalBackdrop" hidden>
+    <div class="ann-modal" id="annModal">
+      <div class="ann-head">
+        <div class="ann-title" id="annModalTitle">公告</div>
+        <button class="ann-close" id="annModalClose" title="关闭">×</button>
+      </div>
+      <div class="ann-body">
+        <div class="ann-content" id="annModalContent"></div>
+        <div class="ann-atts-title" id="annModalAttsTitle" hidden>📎 附件</div>
+        <div class="ann-atts" id="annModalAtts"></div>
+      </div>
+      <div class="ann-meta" id="annModalMeta"></div>
     </div>
+  </div>
 
-    <!-- 班级公告 -->
-    <div class="home-section-title">📢 班级公告</div>
-    <div id="homeNotices"><div class="notice-empty">暂无公告</div></div>
-
-    <!-- 倒计时 -->
-    <div class="countdown-row" id="homeCountdown" style="margin:18px 0 4px" hidden></div>
-
-    <!-- 功能入口 -->
-    <div class="home-section-title" style="margin-top:22px">🔧 功能入口</div>
-    <div class="home-grid" id="homeGrid">
-      <a class="home-card" href="/memo.html">
-        <span class="home-icon">📝</span>
-        <span class="home-name">备忘录</span>
-        <span class="home-desc">查看/记录每天作业</span>
-      </a>
-      <a class="home-card" href="/timetable.html">
-        <span class="home-icon">🗓️</span>
-        <span class="home-name">课程表</span>
-        <span class="home-desc">今日课程 · 全周安排</span>
-      </a>
-      <a class="home-card" href="/admin.html" id="cardAdmin" hidden>
-        <span class="home-icon">🛠️</span>
-        <span class="home-name">后台管理</span>
-        <span class="home-desc">用户 · 公告 · 倒计时 · 学期</span>
-      </a>
-      <a class="home-card" href="/me.html">
-        <span class="home-icon">👤</span>
-        <span class="home-name">我的</span>
-        <span class="home-desc">修改姓名 · 密码</span>
-      </a>
-      <a class="home-card" href="/guide.html">
-        <span class="home-icon">📖</span>
-        <span class="home-name">使用说明</span>
-        <span class="home-desc">各功能分类指南</span>
-      </a>
-      <a class="home-card" href="/changelog.html">
-        <span class="home-icon">📜</span>
-        <span class="home-name">更新日志</span>
-        <span class="home-desc">版本变更记录</span>
-      </a>
+  <!-- 新公告弹窗：进主页时把当前用户没读过的公告一次性列在这里
+       （多条也不叠窗，弹过就标记已读，下次不再打扰） -->
+  <div class="ann-backdrop" id="annPopBackdrop" hidden>
+    <div class="ann-modal" id="annPopModal">
+      <div class="ann-head">
+        <div class="ann-title" id="annPopTitle">📢 新公告</div>
+        <button class="ann-close" id="annPopClose" title="关闭">×</button>
+      </div>
+      <div class="ann-body" id="annPopBody"></div>
+      <div class="ann-foot">
+        <span class="dim" id="annPopHint">关闭后不再重复提醒</span>
+        <button class="btn btn-primary" id="annPopOk">我知道了</button>
+      </div>
     </div>
-  </main>
+  </div>
 
-  <footer class="footer">
-    <div></div>
-    <div class="power">Powered By CBs2N · <span id="version"></span></div>
-    <div style="justify-self:end"><a class="btn-ghost btn" href="/finance.html">💰 收支 · 赞助</a></div>
-  </footer>
-
-  <script src="/js/common.js"></script>
-  <script src="/js/home.js"></script>
+  <script src="/js/common.js?v=v2.37"></script>
+  <script src="/js/richtext.js?v=v2.37"></script>
+  <script src="/js/home.js?v=v2.37"></script>
+  <script src="/js/nav.js?v=v2.37"></script>
 </body>
 </html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>班级投票 · 高一（11）班</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%97%B3%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#5b7cfa">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
+  <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <style>
+    .vote-wrap { max-width: 760px; margin: 0 auto; }
+    .vote-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; box-shadow: var(--shadow); margin-bottom: 16px; animation: fadeUp .3s ease both;
+    }
+    .vote-title { font-size: 17px; font-weight: 800; }
+    .vote-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .vote-opt {
+      display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 11px 14px;
+      border: 1px solid var(--border); border-radius: 12px; cursor: pointer; position: relative;
+      overflow: hidden; transition: border-color .15s, transform .12s;
+    }
+    .vote-opt:hover { border-color: var(--primary); }
+    .vote-opt.mine { border-color: var(--primary); background: #f2f6ff; }
+    html[data-theme="dark"] .vote-opt.mine { background: #1c2a44; }
+    .vote-opt .bar {
+      position: absolute; left: 0; top: 0; bottom: 0;
+      background: linear-gradient(90deg, rgba(91,124,250,.22), rgba(143,111,240,.14));
+      transition: width .35s ease; z-index: 0;
+    }
+    .vote-opt .txt { position: relative; z-index: 1; flex: 1; font-size: 14px; font-weight: 600; }
+    .vote-opt .num { position: relative; z-index: 1; font-size: 13px; color: var(--muted); font-weight: 700; }
+    .vote-opt.mine .txt::after { content: " ✓"; color: var(--primary); }
+    .vote-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 12px; color: var(--muted); flex-wrap: wrap; gap: 8px; }
+    .vote-closed { display: inline-block; background: #eef1f7; color: var(--muted); font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 12px; }
+    .empty-box { background: rgba(255,255,255,.6); border: 1px dashed var(--border); border-radius: 16px; padding: 40px; text-align: center; color: var(--muted); }
+    html[data-theme="dark"] .empty-box { background: rgba(30,37,52,.6); }
+  </style>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <header class="header">
+    <div class="brand"><a href="/" style="color:inherit">← 返回主页</a></div>
+    <div class="title" style="font-size:18px">🗳️ 班级投票</div>
+    <div class="auth-area" id="authArea"></div>
+  </header>
+
+  <main class="main vote-wrap">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+      <button class="btn btn-primary" id="newVoteBtn" hidden>＋ 发起投票</button>
+    </div>
+    <div id="voteList"></div>
+
+    <!-- 发起投票 -->
+    <div class="panel wide" id="newPanel" hidden>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <b>＋ 发起投票</b><button class="modal-close" id="newClose">×</button>
+      </div>
+      <div class="field"><label>投票标题</label><input id="vTitle" maxlength="100" placeholder="如：秋游去哪里？"></div>
+      <div class="field">
+        <label>选项（每行一个，至少 2 个）</label>
+        <textarea id="vOptions" rows="4" placeholder="植物园&#10;博物馆&#10;科技馆"></textarea>
+      </div>
+      <div class="field"><label>截止日期（可留空=长期有效）</label><input type="date" id="vEnds"></div>
+      <div class="field" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="vAnon" style="width:auto">
+        <label style="margin:0;font-weight:400">匿名投票（不显示投票人名单）</label>
+      </div>
+      <button class="btn btn-primary" id="vSave" style="width:100%">发布投票</button>
+      <div id="vMsg" style="margin-top:10px"></div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div></div>
+    <div class="power">Powered By CBs2N · <span id="version"></span></div>
+    <div></div>
+  </footer>
+
+  <script src="/js/common.js?v=v2.37"></script>
+  <script>
+    ensureThemeUI();
+    document.getElementById('version').textContent = App.VERSION;
+    let me = null;
+
+    async function load() {
+      try {
+        const r = await api('/api/votes');
+        const box = document.getElementById('voteList');
+        if (!r.votes.length) { box.innerHTML = '<div class="empty-box">暂无投票<br><span style="font-size:13px">管理员可发起班级投票</span></div>'; return; }
+        box.innerHTML = r.votes.map(v => {
+          const total = v.total || 0;
+          const opts = v.options.map((o, i) => {
+            const c = v.counts[i] || 0;
+            const pct = total ? Math.round(c / total * 100) : 0;
+            return `<div class="vote-opt ${v.myChoice === i ? 'mine' : ''}" data-id="${v.id}" data-i="${i}">
+              <div class="bar" style="width:${pct}%"></div>
+              <span class="txt">${escapeText(o)}</span>
+              <span class="num">${c} 票 · ${pct}%</span>
+            </div>`;
+          }).join('');
+          const canDel = me && (me.roleLevel || 0) >= 1;
+          return `<div class="vote-card">
+            <div class="vote-title">${escapeText(v.title)} ${v.closed ? '<span class="vote-closed">已结束</span>' : ''}</div>
+            <div class="vote-meta">${escapeText(v.createdBy || '')} 发起 · ${v.total} 人已投${v.endsAt ? ' · 截止 ' + escapeText(v.endsAt) : ''}</div>
+            ${opts}
+            <div class="vote-foot">
+              <span>${v.myChoice !== undefined && v.myChoice !== null ? '你已投票（可改投）' : '点击选项投票'}</span>
+              ${canDel ? `<button class="btn btn-danger del-vote" data-id="${v.id}" style="padding:4px 12px;font-size:12px;margin:0">删除</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+        // 投票
+        box.querySelectorAll('.vote-opt').forEach(el => {
+          el.onclick = async () => {
+            const closed = r.votes.find(v => v.id === Number(el.dataset.id)).closed;
+            if (closed) { toast('投票已结束'); return; }
+            try { await api(`/api/votes/${el.dataset.id}/ballot`, { method: 'POST', body: JSON.stringify({ choice: Number(el.dataset.i) }) }); toast('投票成功 ✓'); load(); }
+            catch (e) { toast(e.message); }
+          };
+        });
+        box.querySelectorAll('.del-vote').forEach(b => {
+          b.onclick = async (e) => {
+            e.stopPropagation();
+            if (!confirm('确定删除这个投票吗？')) return;
+            try { await api('/api/votes/' + b.dataset.id, { method: 'DELETE' }); toast('已删除'); load(); }
+            catch (err) { toast(err.message); }
+          };
+        });
+      } catch (e) { document.getElementById('voteList').innerHTML = `<div class="empty-box">${escapeText(e.message)}</div>`; }
+    }
+
+    async function create() {
+      const title = document.getElementById('vTitle').value.trim();
+      const options = document.getElementById('vOptions').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const endsAt = document.getElementById('vEnds').value;
+      const anonymous = document.getElementById('vAnon').checked;
+      const msg = document.getElementById('vMsg');
+      msg.innerHTML = '';
+      if (!title) { msg.innerHTML = '<div class="alert">请填写标题</div>'; return; }
+      if (options.length < 2) { msg.innerHTML = '<div class="alert">至少需要 2 个选项</div>'; return; }
+      try {
+        await api('/api/votes', { method: 'POST', body: JSON.stringify({ title, options, endsAt, anonymous }) });
+        toast('投票已发布 ✓');
+        document.getElementById('vTitle').value = '';
+        document.getElementById('vOptions').value = '';
+        document.getElementById('newPanel').hidden = true;
+        load();
+      } catch (e) { msg.innerHTML = `<div class="alert">${escapeText(e.message)}</div>`; }
+    }
+
+    (async () => {
+      try { const { user } = await api('/api/me'); me = user; } catch (_) { me = null; }
+      const area = document.getElementById('authArea');
+      if (me) {
+        area.innerHTML = `<span class="user-chip">${escapeText(me.displayName)}</span><button class="btn-ghost btn" id="out">登出</button>`;
+        document.getElementById('out').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+        if ((me.roleLevel || 0) >= 1) {
+          document.getElementById('newVoteBtn').hidden = false;
+          document.getElementById('newVoteBtn').onclick = () => document.getElementById('newPanel').hidden = false;
+          document.getElementById('newClose').onclick = () => document.getElementById('newPanel').hidden = true;
+          document.getElementById('vSave').onclick = create;
+        }
+      } else {
+        area.innerHTML = '<a class="btn-primary btn" href="/login.html">登录</a>';
+      }
+      if (!me) { document.getElementById('voteList').innerHTML = '<div class="empty-box">请先登录后参与投票</div>'; return; }
+      load();
+      connectSync((msg) => { if (msg && msg.type === 'vote') load(); });
+    })();
+  </script>
+  <script src="/js/nav.js?v=v2.37"></script>
+</body>
+</html>

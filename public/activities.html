@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>活动接龙 · 高一（11）班</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AA%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#5b7cfa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="活动接龙">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
+  <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <header class="header">
+    <div class="brand"><a href="/" style="color:inherit">← 返回主页</a></div>
+    <div class="title" style="font-size:18px">🎪 活动接龙</div>
+    <div class="auth-area" id="authArea"></div>
+  </header>
+
+  <main class="main" style="max-width:820px;margin:0 auto">
+    <div class="alert info">
+      想约人一起干点什么就发一条，其他人在下面<b>一键接龙</b>。
+      可以限人数、限性别、定截止时间。接龙是实时的，有人报名你这边会立刻更新。
+    </div>
+
+    <div id="genderTip" class="alert" hidden></div>
+
+    <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+      <button class="btn btn-primary" id="addBtn" style="margin:0">＋ 发起活动</button>
+    </div>
+
+    <div id="actList"></div>
+  </main>
+
+  <footer class="footer">
+    <div></div>
+    <div class="power">Powered By CBs2N · <span id="version"></span></div>
+    <div></div>
+  </footer>
+
+  <!-- 发起活动 -->
+  <div class="modal-backdrop" id="addModal" hidden>
+    <div class="modal" style="width:min(520px,100%)">
+      <div class="modal-head">
+        <div class="modal-title">发起活动</div>
+        <button class="modal-close" id="addClose">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="field"><label>活动名称 *</label><input id="fTitle" maxlength="40" placeholder="如：周末去图书馆"></div>
+        <div class="field"><label>说明（可选）</label><textarea id="fDesc" rows="3" maxlength="500" placeholder="要带什么、怎么集合、注意什么…"></textarea></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div class="field" style="flex:1;min-width:150px"><label>日期（可选）</label><input type="date" id="fDate"></div>
+          <div class="field" style="flex:1;min-width:110px"><label>时间（可选）</label><input type="time" id="fTime"></div>
+        </div>
+        <div class="field"><label>地点（可选）</label><input id="fPlace" maxlength="40" placeholder="如：市图书馆一楼"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div class="field" style="flex:1;min-width:130px"><label>人数上限（0 = 不限）</label><input type="number" id="fCap" min="0" max="200" placeholder="0"></div>
+          <div class="field" style="flex:1;min-width:130px">
+            <label>性别限制</label>
+            <select id="fGender">
+              <option value="any">男女皆可</option>
+              <option value="male">仅限男生</option>
+              <option value="female">仅限女生</option>
+            </select>
+          </div>
+        </div>
+        <div id="addMsg" style="margin-top:10px"></div>
+      </div>
+      <div class="modal-foot">
+        <span class="modal-meta">发起后其他人就能接龙了</span>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="addCancel">取消</button>
+          <button class="btn btn-primary" id="addSave">发布</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/common.js?v=v2.37"></script>
+  <script>
+    ensureThemeUI();
+    document.getElementById('version').textContent = App.VERSION;
+    let me = null;
+    let myGender = '';
+
+    const GENDER_LABEL = { any: '', male: '仅限男生', female: '仅限女生' };
+
+    function genderTip() {
+      const box = document.getElementById('genderTip');
+      if (myGender) { box.hidden = true; return; }
+      box.hidden = false;
+      box.innerHTML = '你还没有填性别，限性别的活动会参加不了。'
+        + '<a href="/me.html" style="margin-left:8px">去「我的」填一下 →</a>';
+    }
+
+    function fmtWhen(a) {
+      const parts = [];
+      if (a.date) parts.push(fmtCnDate(a.date).replace(/\s*周.$/, ''));
+      if (a.time) parts.push(a.time);
+      return parts.join(' ');
+    }
+
+    async function load() {
+      const r = await api('/api/activities');
+      myGender = r.myGender || '';
+      genderTip();
+      const box = document.getElementById('actList');
+      if (!r.activities.length) {
+        box.innerHTML = '<div class="empty-box">还没有活动<br><span style="font-size:13px">点右上角发起第一个吧～</span></div>';
+        return;
+      }
+      box.innerHTML = r.activities.map(a => {
+        const g = GENDER_LABEL[a.gender] || '';
+        const full = a.capacity > 0 && a.count >= a.capacity;
+        const people = a.people.length
+          ? a.people.map(p => `<span class="act-person${p.me ? ' me' : ''}">${escapeText(p.name)}${p.note ? ' · ' + escapeText(p.note) : ''}${(a.canManage && !p.me && p.userId) ? `<span class="kick" data-act="${a.id}" data-uid="${p.userId}" title="移出">×</span>` : ''}</span>`).join('')
+          : '<span style="color:var(--muted);font-size:13px">还没有人接龙</span>';
+        const btn = a.closed
+          ? '<button class="btn btn-ghost" disabled style="margin:0">已结束</button>'
+          : (a.joined
+            ? '<button class="btn btn-ghost act-leave" data-id="' + a.id + '" style="margin:0">取消接龙</button>'
+            : '<button class="btn btn-primary act-join" data-id="' + a.id + '" style="margin:0">🙋 一键接龙</button>');
+        return `<div class="act-card${a.closed ? ' closed' : ''}">
+          <div class="act-title">${escapeText(a.title)}
+            ${a.closed ? '<span class="act-tag">已结束</span>' : ''}
+            ${g ? '<span class="act-tag">' + g + '</span>' : ''}
+            ${a.capacity > 0 ? '<span class="act-tag' + (full ? ' hot' : '') + '">' + (full ? '已满 ' : '') + a.count + '/' + a.capacity + '</span>' : ''}
+          </div>
+          <div class="act-meta">
+            ${fmtWhen(a) ? '🕐 ' + escapeText(fmtWhen(a)) : ''}
+            ${a.place ? '　📍 ' + escapeText(a.place) : ''}
+            ${'　👤 由 ' + escapeText(a.creatorName) + ' 发起'}
+            ${a.deadline ? '　⏳ ' + escapeText(a.deadline) + ' 截止' : ''}
+          </div>
+          ${a.desc ? '<div class="act-desc">' + escapeText(a.desc) + '</div>' : ''}
+          <div class="act-people">${people}</div>
+          <div class="act-acts">
+            ${btn}
+            ${a.canManage ? '<button class="btn btn-ghost act-close" data-id="' + a.id + '" style="margin:0;padding:5px 12px;font-size:12px">' + (a.closed ? '重新开放' : '结束') + '</button>' : ''}
+            ${a.canManage ? '<button class="btn btn-danger act-del" data-id="' + a.id + '" style="margin:0;padding:5px 12px;font-size:12px">删除</button>' : ''}
+            <span class="act-count">${a.count} 人已接龙</span>
+          </div>
+        </div>`;
+      }).join('');
+
+      box.querySelectorAll('.act-join').forEach(b => b.onclick = async () => {
+        try { await api('/api/activities/' + b.dataset.id + '/join', { method: 'POST', body: JSON.stringify({}) }); toast('接龙成功 ✓'); }
+        catch (e) { toast(e.message, 3600); }
+      });
+      box.querySelectorAll('.act-leave').forEach(b => b.onclick = async () => {
+        await api('/api/activities/' + b.dataset.id + '/leave', { method: 'POST' });
+        toast('已取消');
+      });
+      box.querySelectorAll('.act-close').forEach(b => b.onclick = async () => {
+        await api('/api/activities/' + b.dataset.id + '/close', { method: 'POST' });
+      });
+      box.querySelectorAll('.kick').forEach(el => el.onclick = async (e) => {
+        e.stopPropagation();
+        if (!confirm('把这个同学移出接龙？')) return;
+        try {
+          await api('/api/activities/' + el.dataset.act + '/kick', { method: 'POST', body: JSON.stringify({ userId: Number(el.dataset.uid) }) });
+          toast('已移出');
+        } catch (err) { toast(err.message); }
+      });
+      box.querySelectorAll('.act-del').forEach(b => b.onclick = async () => {
+        if (!confirm('确定删除这个活动吗？')) return;
+        await api('/api/activities/' + b.dataset.id, { method: 'DELETE' });
+        toast('已删除');
+      });
+    }
+
+    (async () => {
+      try { const { user } = await api('/api/me'); me = user; } catch (_) { me = null; }
+      const area = document.getElementById('authArea');
+      if (me) {
+        area.innerHTML = `<span class="user-chip">${escapeText(me.displayName)}</span><button class="btn-ghost btn" id="out">登出</button>`;
+        document.getElementById('out').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+      }
+      if (!me) return;
+      await load();
+
+      document.getElementById('addBtn').onclick = () => {
+        document.getElementById('addModal').hidden = false;
+        setTimeout(() => document.getElementById('fTitle').focus(), 60);
+      };
+      const closeAdd = () => { document.getElementById('addModal').hidden = true; };
+      document.getElementById('addClose').onclick = closeAdd;
+      document.getElementById('addCancel').onclick = closeAdd;
+      document.getElementById('addSave').onclick = async () => {
+        const msg = document.getElementById('addMsg');
+        msg.innerHTML = '';
+        const body = {
+          title: document.getElementById('fTitle').value,
+          desc: document.getElementById('fDesc').value,
+          date: document.getElementById('fDate').value,
+          time: document.getElementById('fTime').value,
+          place: document.getElementById('fPlace').value,
+          capacity: document.getElementById('fCap').value,
+          gender: document.getElementById('fGender').value,
+        };
+        try {
+          await api('/api/activities', { method: 'POST', body: JSON.stringify(body) });
+          closeAdd();
+          ['fTitle', 'fDesc', 'fDate', 'fTime', 'fPlace', 'fCap'].forEach(i => document.getElementById(i).value = '');
+          document.getElementById('fGender').value = 'any';
+          toast('已发布 ✓');
+        } catch (e) { msg.innerHTML = `<div class="alert">${escapeText(e.message)}</div>`; }
+      };
+
+      connectSync((msg) => { if (msg && (msg.type === 'activities' || msg.type === 'dm')) load(); });
+    })();
+  </script>
+  <script src="/js/nav.js?v=v2.37"></script>
+</body>
+</html>

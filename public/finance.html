@@ -8,7 +8,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="theme-color" content="#5b7cfa">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
   <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
   <style>
     .fin-wrap { max-width: 860px; margin: 0 auto; padding: 10px 4px 30px; }
@@ -26,8 +26,17 @@
     .chart-col .bar { width: 60%; border-radius: 6px 6px 0 0; min-height: 2px; transition: height .5s; }
     .bar.inc { background: linear-gradient(180deg,#4cd98a,#2bb673); }
     .bar.exp { background: linear-gradient(180deg,#ff8a97,#e74c5e); }
-    .chart-col .vl { font-size: 11px; font-weight: 700; color: var(--text); }
+    .chart-col .vl { font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; }
+    /* 柱子下面的数字是净额（收入 − 支出），所以配色跟两根柱子都不对应，得单独标 */
+    .chart-col .vl.net-pos { color: var(--ok); }
+    .chart-col .vl.net-neg { color: var(--danger); }
+    .chart-col .vl.net-zero { color: var(--muted); }
     .chart-col .ml { font-size: 11px; color: var(--muted); }
+    .chart-legend { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: -4px 0 8px; }
+    .chart-legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+    .chart-legend .sw.inc { background: linear-gradient(180deg,#4cd98a,#2bb673); }
+    .chart-legend .sw.exp { background: linear-gradient(180deg,#ff8a97,#e74c5e); }
+    .chart-legend .hint { opacity: .9; }
     .donate-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 20px; }
     .donate-card { background: var(--card); border:1px solid var(--border); border-radius: 16px; padding: 20px; text-align:center; box-shadow: var(--shadow); }
     .donate-card .dc-t { font-weight: 800; margin-bottom: 12px; }
@@ -63,6 +72,11 @@
     <!-- 图表：近6个月收支 -->
     <div class="chart-card">
       <div class="tt">近 6 个月收支</div>
+      <div class="chart-legend">
+        <span><i class="sw inc"></i>收入</span>
+        <span><i class="sw exp"></i>支出</span>
+        <span class="hint">下方数字 = 收入 − 支出（当月净额）</span>
+      </div>
       <div class="chart-bars" id="chartBars"></div>
     </div>
 
@@ -84,13 +98,13 @@
       <div class="tt" style="margin-bottom:8px">📋 收支记录</div>
       <div style="overflow:auto">
         <table class="table">
-          <thead><tr><th>日期</th><th>类型</th><th>金额</th><th>备注</th><th>记录人</th><th style="width:50px"></th></tr></thead>
+          <thead><tr><th>日期</th><th>类型</th><th>金额</th><th>备注</th><th style="width:50px"></th></tr></thead>
           <tbody id="finTbody"></tbody>
         </table>
       </div>
     </div>
 
-    <!-- 赞助收款码（部署者请将收款码图片放入 public/qr/，命名 wechat.png / alipay.jpg） -->
+    <!-- 赞助收款码 -->
     <div class="donate-title home-section-title">💛 赞助支持</div>
     <div class="donate-cards">
       <div class="donate-card">
@@ -102,7 +116,7 @@
         <img src="/qr/alipay.jpg" alt="支付宝收款码">
       </div>
     </div>
-    <div class="donate-note">本站所有运营产生费用由站长及所得赞助支付，收支情况见上。感谢所有赞助成员。</div>
+    <div class="donate-note">赞助对象为我个人，非班级。本站所有运营产生费用由我以及所得赞助支付，收支情况见上。感谢所有赞助成员。</div>
   </main>
 
   <footer class="footer">
@@ -111,7 +125,8 @@
     <div></div>
   </footer>
 
-  <script src="/js/common.js"></script>
-  <script src="/js/finance.js"></script>
+  <script src="/js/common.js?v=v2.37"></script>
+  <script src="/js/finance.js?v=v2.37"></script>
+  <script src="/js/nav.js?v=v2.37"></script>
 </body>
 </html>

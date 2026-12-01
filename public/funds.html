@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>班费使用情况 · 高一（11）班</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%B4%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#5b7cfa">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
+  <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <style>
+    .fund-wrap { max-width: 860px; margin: 0 auto; padding: 10px 4px 30px; }
+    .sum-cards { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 20px; }
+    .sum-card { background: var(--card); border:1px solid var(--border); border-radius: 16px; padding: 16px 18px; box-shadow: var(--shadow); text-align:center; }
+    .sum-card .lbl { font-size: 13px; color: var(--muted); }
+    .sum-card .val { font-size: 26px; font-weight: 800; margin-top: 4px; }
+    .sum-card.income .val { color: var(--ok); }
+    .sum-card.expense .val { color: var(--danger); }
+    .sum-card.balance .val { color: var(--primary); }
+    .chart-card { background: var(--card); border:1px solid var(--border); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); margin-bottom: 20px; }
+    .chart-card .tt { font-weight: 800; margin-bottom: 12px; }
+    .chart-bars { display: flex; align-items: flex-end; gap: 18px; height: 160px; padding-top: 6px; }
+    .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .chart-col .bar { width: 60%; border-radius: 6px 6px 0 0; min-height: 2px; transition: height .5s; }
+    .bar.inc { background: linear-gradient(180deg,#4cd98a,#2bb673); }
+    .bar.exp { background: linear-gradient(180deg,#ff8a97,#e74c5e); }
+    .chart-col .vl { font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; }
+    /* 柱子下面的数字是净额（收入 − 支出），所以配色跟两根柱子都不对应，得单独标 */
+    .chart-col .vl.net-pos { color: var(--ok); }
+    .chart-col .vl.net-neg { color: var(--danger); }
+    .chart-col .vl.net-zero { color: var(--muted); }
+    .chart-col .ml { font-size: 11px; color: var(--muted); }
+    .chart-legend { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: -4px 0 8px; }
+    .chart-legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+    .chart-legend .sw.inc { background: linear-gradient(180deg,#4cd98a,#2bb673); }
+    .chart-legend .sw.exp { background: linear-gradient(180deg,#ff8a97,#e74c5e); }
+    .chart-legend .hint { opacity: .9; }
+    .add-form { background: #f7f9ff; border:1px solid var(--border); border-radius: 16px; padding: 16px 18px; margin-bottom: 18px; }
+    html[data-theme="dark"] .add-form { background:#1a2130; }
+    .add-form .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .add-form input, .add-form select { padding: 8px 10px; border:1px solid var(--border); border-radius:9px; font-size:14px; background:#fff; color:var(--text); }
+    .del-btn { padding: 3px 10px; font-size: 12px; }
+    /* 详情行（展开显示凭据图片） */
+    .fund-detail { background: rgba(127,140,170,.06); }
+    .fund-imgs { display:flex; gap:10px; flex-wrap:wrap; margin: 8px 0 4px; }
+    .fund-img { position: relative; width: 120px; }
+    .fund-img img { width:120px; height:120px; object-fit:cover; border-radius:10px; border:1px solid var(--border); display:block; }
+    .fund-img .cap { font-size:11px; color:var(--muted); margin-top:3px; word-break:break-all; }
+    .fund-img .rm {
+      position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%;
+      border:none; background:var(--danger); color:#fff; cursor:pointer; font-size:12px; line-height:1; padding:0;
+    }
+    .expand-btn { padding:2px 8px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <header class="header">
+    <div class="brand"><a href="/" style="color:inherit">← 返回主页</a></div>
+    <div class="title" style="font-size:18px">班费使用情况</div>
+    <div class="auth-area" id="authArea"></div>
+  </header>
+
+  <main class="main fund-wrap">
+    <!-- 汇总卡片 -->
+    <div class="sum-cards">
+      <div class="sum-card income"><div class="lbl">累计收入</div><div class="val" id="sumIncome">0</div></div>
+      <div class="sum-card expense"><div class="lbl">累计支出</div><div class="val" id="sumExpense">0</div></div>
+      <div class="sum-card balance"><div class="lbl">当前余额</div><div class="val" id="sumBalance">0</div></div>
+    </div>
+    <div style="text-align:center;color:var(--muted);font-size:13px;margin:-8px 0 18px">📋 班费收支公开透明，点击记录可查看凭据图片</div>
+
+    <!-- 图表：近6个月班费收支 -->
+    <div class="chart-card">
+      <div class="tt">近 6 个月收支</div>
+      <div class="chart-legend">
+        <span><i class="sw inc"></i>收入</span>
+        <span><i class="sw exp"></i>支出</span>
+        <span class="hint">下方数字 = 收入 − 支出（当月净额）</span>
+      </div>
+      <div class="chart-bars" id="chartBars"></div>
+    </div>
+
+    <!-- 管理员及以上：添加记录 -->
+    <div class="add-form" id="addForm" hidden>
+      <div class="tt" style="font-weight:800;margin-bottom:10px">➕ 添加班费记录</div>
+      <div class="row">
+        <input type="date" id="fundDate">
+        <select id="fundType"><option value="income">收入</option><option value="expense">支出</option></select>
+        <input type="number" id="fundAmount" placeholder="金额" min="0.01" step="0.01" style="width:110px">
+        <input type="text" id="fundDesc" placeholder="用途（如：买扫把、运动会矿泉水）" style="flex:1;min-width:170px">
+        <button class="btn btn-primary" id="fundAdd">添加</button>
+      </div>
+      <div style="margin-top:10px;font-size:13px;color:var(--muted)">添加后可在记录行点「详情」上传凭据图片。</div>
+      <div id="fundMsg" style="margin-top:8px"></div>
+    </div>
+
+    <!-- 记录表 -->
+    <div class="chart-card" style="padding:14px">
+      <div class="tt" style="margin-bottom:8px">📋 班费记录</div>
+      <div style="overflow:auto">
+        <table class="table">
+          <thead><tr><th>日期</th><th>类型</th><th>金额</th><th>用途</th><th style="width:130px">操作</th></tr></thead>
+          <tbody id="fundTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div></div>
+    <div class="power">Powered By CBs2N · <span id="version"></span></div>
+    <div></div>
+  </footer>
+
+  <script src="/js/common.js?v=v2.37"></script>
+  <script src="/js/funds.js?v=v2.37"></script>
+  <script src="/js/nav.js?v=v2.37"></script>
+</body>
+</html>

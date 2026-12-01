@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>消息中心 · 高一（11）班</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%AC%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#5b7cfa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="消息中心">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
+  <!-- 本页独有的样式（双栏、分组列表、留言卡片、回复、右下角通知、窄屏两级视图） -->
+  <link rel="stylesheet" href="/css/msgcenter.css?v=v2.37">
+  <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+</head>
+<body>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <header class="header">
+    <div class="brand"><a href="/" style="color:inherit">← 返回主页</a></div>
+    <div class="title" style="font-size:18px">💬 消息中心</div>
+    <div class="auth-area" id="authArea"></div>
+  </header>
+
+  <main class="main">
+    <div class="alert info" style="max-width:1080px;margin:0 auto 14px">
+      留言墙是全班都看得到的公开频道；悄悄话只有你和对方看得到，只有点了「举报」才会提交给电教委员。
+      昵称后面带 🌫️ 的是<b>匿名会话</b> —— 全程匿名，但你们可以正常来回聊。<br>
+      <b>第一次来？</b>想知道怎么加好友、加好友有什么好处：
+      <a href="#" id="mcHelpLink" style="font-weight:700">点这里看「怎么加好友」</a>。
+    </div>
+
+    <!-- 窄屏（≤720px）是"列表 → 详情"两级：.has-detail 决定显示哪一级，宽屏两栏都在 -->
+    <div class="mc-wrap" id="mcWrap">
+      <aside class="mc-side" id="mcSide">
+        <div class="mc-search-row">
+          <input id="mcSearch" type="search" placeholder="搜索同学，加好友…" autocomplete="off" maxlength="20">
+          <button class="btn btn-ghost mc-new-btn" id="mcHelpBtn" title="怎么加好友" aria-label="怎么加好友">❓</button>
+          <button class="btn btn-primary mc-new-btn" id="mcNewBtn" title="写悄悄话">✏️</button>
+        </div>
+        <div class="mc-list" id="mcList"></div>
+      </aside>
+
+      <section class="dm-main mc-main" id="mcMain">
+        <div class="dm-head" id="mcHead"></div>
+        <div class="dm-body" id="mcBody"></div>
+        <div class="dm-foot" id="mcFoot" hidden></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div></div>
+    <div class="power">Powered By CBs2N · <span id="version"></span></div>
+    <div></div>
+  </footer>
+
+  <!-- 右下角新消息通知（脚本往里塞卡片，最多同时 3 个） -->
+  <div class="mc-notify" id="mcNotify"></div>
+
+  <!-- 写悄悄话 -->
+  <div class="modal-backdrop" id="mcCompose" hidden>
+    <div class="modal" style="width:min(480px,100%)">
+      <div class="modal-head">
+        <div class="modal-title">写悄悄话</div>
+        <button class="modal-close" id="mcComposeClose">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="field"><label>发给谁</label><select id="mcTo"></select></div>
+        <div class="field">
+          <label>内容</label>
+          <textarea id="mcText" rows="4" maxlength="1000" placeholder="最多 1000 字。可以贴图片链接、网易云/QQ音乐/B站的歌曲链接，会自动变成卡片。"></textarea>
+        </div>
+        <label class="mc-check mc-check-block" style="line-height:1.6">
+          <input type="checkbox" id="mcAnon">
+          <span>匿名发送<br><span class="mc-hint">对方不知道你是谁，但你们可以正常来回聊。匿名是按会话算的：这个会话全程匿名。</span></span>
+        </label>
+        <div class="mc-inline-msg" id="mcComposeMsg" style="margin-top:12px"></div>
+      </div>
+      <div class="modal-foot">
+        <span class="modal-meta" id="mcComposeMeta"></span>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="mcComposeCancel">取消</button>
+          <button class="btn btn-primary" id="mcComposeSend">发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 好友资料卡 -->
+  <div class="modal-backdrop" id="mcProfile" hidden>
+    <div class="modal" style="width:min(420px,100%)">
+      <div class="modal-head">
+        <div class="modal-title">👤 资料</div>
+        <button class="modal-close" id="mcProfileClose">×</button>
+      </div>
+      <div class="modal-body" id="mcProfileBody"></div>
+      <div class="modal-foot">
+        <span class="modal-meta" id="mcProfileMeta"></span>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="mcProfileOk">知道了</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 怎么加好友（教程） -->
+  <div class="modal-backdrop" id="mcHelp" hidden>
+    <div class="modal" style="width:min(560px,100%)">
+      <div class="modal-head">
+        <div class="modal-title">🤝 怎么加好友</div>
+        <button class="modal-close" id="mcHelpClose">×</button>
+      </div>
+      <div class="modal-body" style="line-height:1.75">
+        <ol style="padding-left:22px;margin:0">
+          <li style="margin-bottom:10px">
+            <b>搜同学</b>：左边最上面的搜索框，输<b>姓名</b>、<b>昵称</b>、<b>学号</b>或<b>账号</b>都行
+            （比如 <code style="background:rgba(127,140,170,.14);padding:1px 5px;border-radius:4px">李小明</code>
+            <code style="background:rgba(127,140,170,.14);padding:1px 5px;border-radius:4px">小明</code>
+            <code style="background:rgba(127,140,170,.14);padding:1px 5px;border-radius:4px">08</code>
+            <code style="background:rgba(127,140,170,.14);padding:1px 5px;border-radius:4px">lxm08</code>）。
+            不用按回车，一边打一边出结果。
+          </li>
+          <li style="margin-bottom:10px">
+            <b>点「加好友」</b>：搜到的那一行右边有蓝色按钮，点一下就好。
+            <b>不用等对方同意</b>，也不会给对方发申请 —— 加完立刻出现在左边的「好友」分组里。
+          </li>
+          <li style="margin-bottom:10px">
+            <b>开始聊</b>：点好友的名字，右边就有「✏️ 写第一条」；
+            好友还没回过你时，右侧顶部会显示<b>在线</b>还是<b>最后在线多久以前</b>。
+          </li>
+          <li style="margin-bottom:10px">
+            <b>互相加了才是"真好友"</b>：对方也在他那边加了你，你们俩的悄悄话就<b>完全没有发送间隔限制</b>，
+            连着发多少条都行。只有单向加的时候，每条之间要隔 2 秒、一天最多 200 条（防刷屏）。
+            所以加完可以顺手跟对方说一句，让他也加你一下。
+          </li>
+          <li style="margin-bottom:10px">
+            <b>不想要了就取消</b>：搜索框里再搜一次那个同学，点「已添加」即可。
+          </li>
+          <li style="margin-bottom:10px">
+            <b>聊天记录能带走</b>：和好友的会话里，点右上角「⋯」→「导出聊天记录」，
+            会存成一个文件（换手机、清浏览器数据都不怕丢）；在新设备上「⋯」→「导入聊天记录」就能装回去。
+            <span class="mc-hint">导出和导入都只有好友才给用。</span>
+          </li>
+          <li>
+            <b>被骚扰了怎么办</b>：会话右上角「⋯」→「拉黑这个人」，他就发不进来消息了；
+            也可以直接举报那一条，会提交给电教委员处理。
+          </li>
+        </ol>
+        <div class="mc-hint" style="margin-top:14px">
+          加好友只是"方便找到这个人、方便聊"，<b>不加也能发悄悄话</b>（点右上角 ✏️ 从联系人里挑就行）。
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span class="modal-meta"></span>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="mcHelpOk">知道了</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/common.js?v=v2.37"></script>
+  <script>
+    ensureThemeUI();
+    document.getElementById('version').textContent = App.VERSION;
+
+    /* ================= 页面状态 ================= */
+    let me = null;
+    let threads = [];     // GET /api/messages：我的全部悄悄话会话
+    let friends = [];     // GET /api/friends：好友（这个接口可能还没上线，那时保持空数组）
+    let contacts = [];    // GET /api/messages/contacts：写悄悄话时的收件人下拉
+    let query = '';       // 左栏搜索框当前内容（非空时左栏整块让给搜索结果）
+    let searchTimer = 0;
+    let cdTimers = {};    // 限流倒计时的定时器
+    let lastSent = { thread: '', text: '', ts: 0 };   // 刚发出去的那条，用来认出"自己消息的回声"
+    /* 视图：wall=留言墙列表，post=留言详情，thread=悄悄话，empty=左栏列表。
+     * v2.34 起**默认落在会话界面**（左栏是悄悄话列表），不再一进来就是留言墙 ——
+     * 留言墙是公开频道，日常更常用的是看谁给自己发了消息。#wall 老书签照旧直达。 */
+    let view = { kind: 'empty', thread: null, postId: 0, friend: null };
+    /* 已「显示是谁」的匿名会话：thread -> "张三（匿名）"。
+     * 只存在内存里，刷新页面就没了 —— 服务端不会因为它被查过一次就永久交出真名，
+     * 每次想知道都得重新按一次按钮。 */
+    let revealedNames = {};
+
+    const $ = (id) => document.getElementById(id);
+
+    /* escapeText 只转 & < >，**不转引号**（见 common.js）。值要进 HTML 属性时必须
+     * 再过一道引号转义，否则昵称里夹一个双引号就能从属性里跑出来变成新属性。 */
+    function attr(s) { return escapeText(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+    function isAdmin() { return !!(me && (me.roleLevel || 0) >= 1); }
+
+    // 给设备标签配个小图标，一眼能看出是电脑还是手机
+    function devIcon(os) {
+      const s = String(os || '');
+      if (/Android|iOS|iPadOS/.test(s)) return '📱';
+      if (/Windows|macOS|Linux|ChromeOS/.test(s)) return '💻';
+      return '🖥️';
+    }
+
+    /* 最后在线：接口给时间戳（也可能给时间字符串）。统一说成"多久以前"，
+     * 超过一周就报日期 —— "9 天前"这种说法对"人在不在"没有帮助。 */
+    function seenTs(f) {
+      const v = f && f.lastSeenAt;
+      if (typeof v === 'number') return v;
+      const t = Date.parse(String(v || ''));
+      return t || 0;
+    }
+    function fmtAgo(ts) {
+      if (!ts) return '';
+      const d = Date.now() - ts;
+      if (d < 60 * 1000) return '刚刚';
+      if (d < 60 * 60 * 1000) return Math.floor(d / 60000) + ' 分钟前';
+      if (d < 24 * 60 * 60 * 1000) return Math.floor(d / 3600000) + ' 小时前';
+      if (d < 7 * 24 * 60 * 60 * 1000) return Math.floor(d / 86400000) + ' 天前';
+      const t = new Date(ts);
+      return (t.getMonth() + 1) + '月' + t.getDate() + '日';
+    }
+
+    /* ================= 视图切换 ================= */
+    /* hash 跟着视图走：手机上的系统返回键能退回列表，/wall.html 的老书签
+     * 也能靠 #wall 直接落在留言墙上。 */
+    function hashOf(v) {
+      if (v.kind === 'post') return '#post-' + v.postId;
+      if (v.kind === 'thread' && v.thread) return '#t-' + v.thread;
+      // 还没聊过天的好友（thread 为空）也归到 #list：那种"空会话"刷新后重建不出来，
+      // 与其让刷新后跳到留言墙、不如老老实实回到列表
+      if (v.kind === 'empty' || v.kind === 'thread') return '#list';
+      return '#wall';
+    }
+    function parseHash() {
+      const h = String(location.hash || '');
+      if (h.indexOf('#post-') === 0) {
+        const id = Number(h.slice(6));
+        if (id) return { kind: 'post', postId: id };
+      }
+      if (h.indexOf('#t-') === 0) {
+        const t = h.slice(3);
+        if (t) return { kind: 'thread', thread: t };
+      }
+      if (h === '#list') return { kind: 'empty' };
+      if (h === '#wall') return { kind: 'wall' };
+      /* 没写 hash：默认落在会话列表（v2.34 起）。要留言墙得显式带 #wall ——
+       * 侧栏「💬 留言墙」那一项点的就是这个 hash。 */
+      return { kind: 'empty' };
+    }
+    function navigate(v) {
+      setView(v);
+      try { history.pushState(null, '', hashOf(v)); } catch (_) {}
+    }
+    function setView(v) {
+      view = v;
+      // 窄屏靠这个类切"列表/详情"，宽屏两栏都在、这个类不起作用
+      $('mcWrap').classList.toggle('has-detail', v.kind !== 'empty');
+      renderLeft();
+      renderRight();
+    }
+    window.addEventListener('popstate', () => setView(parseHash()));
+
+    function backHtml(always) {
+      return '<button class="btn btn-ghost mc-back' + (always ? ' always' : '') + '" id="mcBack">← 返回</button>';
+    }
+    function bindBack() { const b = $('mcBack'); if (b) b.onclick = goBack; }
+    function goBack() {
+      if (view.kind === 'post') navigate({ kind: 'wall' });
+      else navigate({ kind: 'empty' });   // 窄屏退回左栏列表
+    }
+
+    /* ================= 左栏 ================= */
+    /* 会话 id 是服务端用 HMAC 算的（前端算不出来，也不该算），所以"好友"和
+     * "会话"只能按显示名对应。名字对不上的会话就落到"其他会话"里，不会丢。 */
+    function threadOfFriend(f) { return threads.find(t => !t.anonymous && t.name === f.name) || null; }
+    function friendByName(name) { return friends.find(f => f.name === name) || null; }
+
+    function friendRowHtml(f, t) {
+      const on = !!f.online;
+      const state = on ? '在线' : (seenTs(f) ? ('最后在线 ' + fmtAgo(seenTs(f))) : '');
+      const prev = (t && t.preview) ? ((t.mine ? '我：' : '') + t.preview) : '';
+      const sub = [state, prev].filter(Boolean).join(' · ') || '还没有聊天记录';
+      const active = (view.kind === 'thread' && t && view.thread === t.thread) ? ' active' : '';
+      return '<div class="dm-side-item' + active + '" data-act="friend" data-id="' + f.id + '">'
+        + '<div class="dm-side-main">'
+        + '<div class="dm-side-name">👤 ' + escapeText(f.name) + ' <span class="mc-dot' + (on ? ' on' : '') + '"></span></div>'
+        + '<div class="dm-side-prev">' + escapeText(sub) + '</div>'
+        + '</div>'
+        + (t && t.unread ? '<span class="dm-badge">' + t.unread + '</span>' : '')
+        + '</div>';
+    }
+
+    function threadRowHtml(t) {
+      const active = (view.kind === 'thread' && view.thread === t.thread) ? ' active' : '';
+      return '<div class="dm-side-item' + active + '" data-act="thread" data-id="' + attr(t.thread) + '">'
+        + '<div class="dm-side-main">'
+        + '<div class="dm-side-name">' + (t.anonymous ? '🌫️ ' : '👤 ') + escapeText(revealedNames[t.thread] || t.name) + '</div>'
+        + '<div class="dm-side-prev">' + escapeText((t.mine ? '我：' : '') + t.preview) + '</div>'
+        + '</div>'
+        + (t.unread ? '<span class="dm-badge">' + t.unread + '</span>' : '')
+        + '</div>';
+    }
+
+    function renderLeft() {
+      const box = $('mcList');
+      if (!box || query) return;   // 搜索态由 runSearch 单独接管，别让后台刷新把它顶掉
+      const used = {};
+      const rows = friends.map(f => {
+        const t = threadOfFriend(f);
+        if (t) used[t.thread] = 1;
+        return { f, t };
+      });
+      // 按最后在线时间倒序：常联系的人自然浮到上面
+      rows.sort((a, b) => seenTs(b.f) - seenTs(a.f));
+      const others = threads.filter(t => !used[t.thread]);
+
+      let html = '<div class="dm-side-item' + (view.kind === 'wall' ? ' active' : '') + '" data-act="wall">'
+        + '<div class="dm-side-main">'
+        + '<div class="dm-side-name">💬 留言墙</div>'
+        + '<div class="dm-side-prev">全班都看得到的公开频道</div>'
+        + '</div></div>';
+
+      if (rows.length) {
+        html += '<div class="mc-group">好友</div>';
+        html += rows.map(r => friendRowHtml(r.f, r.t)).join('');
+      }
+      if (others.length) {
+        html += '<div class="mc-group">其他会话</div>';
+        html += others.map(threadRowHtml).join('');
+      }
+      if (!rows.length && !others.length) {
+        // 一条好友都没有时顺手把"怎么加好友"摆在这儿：这是最需要它的时刻
+        html += '<div class="empty-box" style="margin:12px;padding:22px 12px;font-size:13px">'
+          + '还没有悄悄话<br>点右上角的 ✏️ 写第一条<br>'
+          + '<button class="btn btn-ghost mc-mini" id="mcHelpEmpty" style="margin-top:10px">❓ 怎么加好友</button></div>';
+      }
+      box.innerHTML = html;
+      const eh = $('mcHelpEmpty');       // 空态里那个按钮是每次重渲染新生成的，得重新绑
+      if (eh) eh.onclick = openHelp;
+    }
+
+    async function loadThreads() {
+      try {
+        const r = await api('/api/messages');
+        threads = r.threads || [];
+      } catch (_) { /* 拉不到就保持原样：留言墙那一半照样能用 */ }
+      renderLeft();
+    }
+    async function loadFriends() {
+      try {
+        const r = await api('/api/friends');
+        friends = r.friends || [];
+      } catch (_) {
+        // 好友接口还没上线 / 出错：整套好友功能静默降级 ——
+        // 会话列表照常，只是没有"好友"分组、没有在线状态和导出导入。
+        friends = [];
+      }
+      renderLeft();
+    }
+
+    function openFriend(id) {
+      const f = friends.find(x => x.id === id);
+      if (!f) return;
+      const t = threadOfFriend(f);
+      navigate({ kind: 'thread', thread: t ? t.thread : null, friend: f });
+    }
+    function openThread(thread) { navigate({ kind: 'thread', thread }); }
+
+    /* 左栏一次事件委托：整栏都在换内容，逐个绑 onlick 会随每次刷新漏绑。
+     * 搜索结果的"加好友/已添加"按钮也在里面，靠 [data-add]/[data-drop] 区分。 */
+    function bindSide() {
+      $('mcSide').addEventListener('click', (e) => {
+        const add = e.target.closest('[data-add]');
+        if (add) { addFriend(Number(add.dataset.add)); return; }
+        const drop = e.target.closest('[data-drop]');
+        if (drop) { removeFriend(Number(drop.dataset.drop)); return; }
+        const item = e.target.closest('[data-act]');
+        if (!item) return;
+        const act = item.dataset.act;
+        if (act === 'wall') navigate({ kind: 'wall' });
+        else if (act === 'friend') openFriend(Number(item.dataset.id));
+        else if (act === 'thread') openThread(item.dataset.id);
+      });
+      $('mcSearch').addEventListener('input', (e) => {
+        const q = e.target.value.trim();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => runSearch(q), 240);   // 防抖：别每敲一个字发一次请求
+      });
+    }
+
+    /* ================= 右侧内容区 ================= */
+    function renderRight() {
+      clearCd();   // 换一屏就把上一屏的限流倒计时清掉，免得它去禁新界面的按钮
+      if (view.kind === 'wall') return renderWall();
+      if (view.kind === 'post') return renderPost(view.postId);
+      if (view.kind === 'thread') return renderThread(view.thread);
+      $('mcFoot').hidden = true;
+      $('mcFoot').dataset.thread = '';
+      $('mcHead').innerHTML = '<span>💬 消息中心</span>';
+      $('mcBody').innerHTML = '<div class="empty-box">左边选一项：留言墙，或者某个人的悄悄话</div>';
+    }
+
+    /* ================= 留言墙 ================= */
+    function wallCardHtml(m, clickable) {
+      const canDel = m.mine || isAdmin();
+      return '<div class="wall-post' + (clickable ? ' mc-clickable' : ' mc-post-full') + '"'
+        + (clickable ? ' data-open="' + m.id + '"' : '') + '>'
+        + '<div class="wall-head"><div>'
+        + '<span class="wall-author' + (m.anonymous ? ' anon' : '') + '">' + (m.anonymous ? '🕶️ ' : '👤 ') + escapeText(m.author) + '</span>'
+        + '<span class="wall-time" style="margin-left:8px">' + escapeText(m.created_at) + '</span>'
+        + (m.device ? '<span class="wall-dev" title="' + attr(m.device.os + ' · ' + m.device.browser) + '">' + devIcon(m.device.os) + ' ' + escapeText(m.device.os) + ' · ' + escapeText(m.device.browser) + '</span>' : '')
+        + '</div>'
+        + (canDel ? '<button class="btn btn-danger wall-del" data-del="' + m.id + '">删除</button>' : '')
+        + '</div>'
+        + '<div class="wall-body">' + escapeText(m.content) + '</div>'
+        + renderLinks(m.links)
+        + '</div>';
+    }
+
+    function wallPostPanelHtml() {
+      if (!me) return '';
+      return '<div class="panel wide mc-post-panel">'
+        + '<div class="field" style="margin-bottom:10px">'
+        + '<textarea id="mcWallText" rows="3" maxlength="500" placeholder="说点什么吧…（最多 500 字，30 秒内只能发一条。贴网易云/QQ音乐/B站链接会自动变成播放卡片）"></textarea>'
+        + '</div>'
+        + '<div class="mc-post-actions">'
+        + '<label class="mc-check"><input type="checkbox" id="mcWallAnon"><span>匿名发布</span></label>'
+        + '<span style="flex:1"></span>'
+        + '<button class="btn btn-primary" id="mcWallSend" data-cd="wall" style="margin:0">发布留言</button>'
+        + '</div>'
+        + '<div class="mc-inline-msg" id="mcWallMsg"></div>'
+        + '<div class="dm-tip" id="mcTip-wall"></div>'
+        + '</div>';
+    }
+
+    async function renderWall() {
+      const foot = $('mcFoot');
+      foot.hidden = true;
+      foot.dataset.thread = '';
+      $('mcHead').innerHTML = backHtml(false) + '<span>💬 留言墙</span>';
+      bindBack();
+      $('mcBody').innerHTML = wallPostPanelHtml() + '<div id="mcWallList"><div class="empty-box">加载中…</div></div>';
+      const btn = $('mcWallSend');
+      if (btn) btn.onclick = postWall;
+      await loadWallList();
+    }
+
+    /* 拉留言列表。
+     * 为什么要"请求时序"这道保险：刷新列表是异步的，用户可能在这中间
+     * 切到别的页面，或者一次刷新还没回来又点了刷新 —— 迟到的旧响应会把
+     * 新数据盖掉（旧列表覆盖新列表），看着就像"新留言没出来"。
+     * 每次请求带一个自增序号，回来时序号不是最新的就直接丢弃。 */
+    let wallReqSeq = 0;
+    async function loadWallList() {
+      const box = $('mcWallList');
+      if (!box) return;
+      const my = ++wallReqSeq;
+      // 已经在别的一屏了（用户切走了）就别往当前的 DOM 里塞东西
+      if (view.kind !== 'wall') return;
+      try {
+        const r = await api('/api/wall');
+        if (my !== wallReqSeq) return;              // 有更新的请求在跑，丢掉这次的结果
+        if (view.kind !== 'wall') return;            // 回来时用户已经切走
+        if (!$('mcWallList')) return;                // 容器已经被换掉了
+        if (!r.messages.length) {
+          box.innerHTML = '<div class="empty-box">还没有留言<br><span style="font-size:13px">来写下第一条吧～</span></div>';
+          return;
+        }
+        box.innerHTML = r.messages.map(m => wallCardHtml(m, true)).join('');
+        box.querySelectorAll('[data-open]').forEach(c => {
+          c.onclick = () => navigate({ kind: 'post', postId: Number(c.dataset.open) });
+        });
+        box.querySelectorAll('[data-del]').forEach(b => {
+          b.onclick = (e) => { e.stopPropagation(); delWall(b.dataset.del); };   // 别让点删除变成点进详情
+        });
+      } catch (e) {
+        if (my !== wallReqSeq) return;
+        if (view.kind !== 'wall') return;
+        // 网络刚恢复时第一次请求常常会失败（连接还没完全起来）。
+        // 这时候直接显示"加载失败"会让同学以为还是坏的 —— 等一下再试一次。
+        if (String(e && e.message || '').indexOf('Failed to fetch') >= 0 || String(e && e.message || '').indexOf('NetworkError') >= 0) {
+          const again = ++wallReqSeq;   // 作废当前这次，自己重新拉
+          setTimeout(() => { if (again === wallReqSeq && view.kind === 'wall') loadWallList(); }, 2000);
+          return;
+        }
+        box.innerHTML = '<div class="empty-box">' + escapeText(e.message) + '</div>';
+      }
+    }
+
+    async function postWall() {
+      const ta = $('mcWallText'), msg = $('mcWallMsg');
+      const content = ta.value.trim();
+      const anonymous = $('mcWallAnon').checked;
+      msg.innerHTML = '';
+      if (!content) { msg.innerHTML = '<div class="alert">留言内容不能为空</div>'; return; }
+      try {
+        // 带上设备信息（系统 + 浏览器）。detectDevice 会等 UA-CH，能分清 Win10/11、
+        // 认得出伪装成 macOS 的 iPadOS —— 这些光看 User-Agent 头看不出来。
+        const device = await detectDevice();
+        await api('/api/wall', { method: 'POST', body: JSON.stringify({ content, anonymous, device }) });
+        ta.value = '';
+        $('mcWallAnon').checked = false;
+        toast('已发布 ✓');
+        startCooldown('wall', 30, '发一条');
+        await loadWallList();
+      } catch (e) {
+        // 服务端 30 秒限流是硬的：把它的原话显示出来，同时把倒计时也亮上
+        msg.innerHTML = '<div class="alert">' + escapeText(e.message) + '</div>';
+        if (String(e.message).indexOf('秒') >= 0) startCooldown('wall', 30, '发一条');
+      }
+    }
+
+    async function delWall(id) {
+      if (!confirm('确定删除这条留言吗？')) return;
+      try {
+        await api('/api/wall/' + id, { method: 'DELETE' });
+        toast('已删除');
+        if (view.kind === 'post') navigate({ kind: 'wall' });
+        else loadWallList();
+      } catch (e) { toast(e.message); }
+    }
+
+    /* ================= 留言详情 + 回复 ================= */
+    async function renderPost(id) {
+      const foot = $('mcFoot');
+      foot.dataset.thread = '';    // 这一屏的输入区不是悄悄话输入框，别让 renderThread 认错
+      foot.hidden = false;
+      foot.innerHTML = '<div class="mc-post-actions" style="margin-bottom:8px">'
+        + '<label class="mc-check"><input type="checkbox" id="mcReplyAnon"><span>匿名回复</span></label>'
+        + '</div>'
+        + '<div class="dm-foot-row">'
+        + '<textarea id="mcReplyInput" placeholder="回复这条留言…（Enter 发送，Shift+Enter 换行）" maxlength="500"></textarea>'
+        + '<button class="btn btn-primary" id="mcReplySend" data-cd="reply" style="margin:0">回复</button>'
+        + '</div>'
+        + '<div class="dm-tip" id="mcTip-reply"></div>';
+      $('mcReplySend').onclick = () => sendReply(id);
+      $('mcReplyInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(id); }
+      });
+      $('mcHead').innerHTML = backHtml(true) + '<span>留言详情</span>';
+      bindBack();
+      $('mcBody').innerHTML = '<div class="empty-box">加载中…</div>';
+      await loadPost(id);
+    }
+
+    function replyHtml(rep) {
+      const canDel = rep.mine || isAdmin();
+      return '<div class="mc-reply">'
+        + '<div class="mc-reply-head">'
+        + '<span class="mc-reply-author' + (rep.anonymous ? ' anon' : '') + '">' + (rep.anonymous ? '🕶️ ' : '👤 ') + escapeText(rep.author) + '</span>'
+        + '<span class="wall-time">' + escapeText(rep.created_at) + '</span>'
+        + (rep.device ? '<span class="wall-dev">' + devIcon(rep.device.os) + ' ' + escapeText(rep.device.os) + ' · ' + escapeText(rep.device.browser) + '</span>' : '')
+        + (canDel ? '<button class="btn btn-danger wall-del mc-del-inline" data-rdel="' + rep.id + '">删除</button>' : '')
+        + '</div>'
+        + '<div class="mc-reply-body">' + escapeText(rep.content) + '</div>'
+        + renderLinks(rep.links)
+        + '</div>';
+    }
+
+    async function loadPost(id) {
+      const body = $('mcBody');
+      try {
+        const r = await api('/api/wall/' + encodeURIComponent(id));
+        const n = (typeof r.replyCount === 'number') ? r.replyCount : (r.replies || []).length;
+        let html = wallCardHtml(r.post || {}, false);
+        html += '<div class="mc-sub-title">回复' + (n ? '（' + n + '）' : '') + '</div>';
+        if (!r.replies || !r.replies.length) html += '<div class="empty-box" style="padding:24px">还没有回复</div>';
+        else html += r.replies.map(replyHtml).join('');
+        body.innerHTML = html;
+        const del = body.querySelector('[data-del]');
+        if (del) del.onclick = () => delWall(del.dataset.del);
+        body.querySelectorAll('[data-rdel]').forEach(b => {
+          b.onclick = () => delReply(id, b.dataset.rdel);
+        });
+      } catch (e) {
+        body.innerHTML = '<div class="empty-box">' + escapeText(e.message) + '</div>';
+      }
+    }
+
+    async function sendReply(id) {
+      const ta = $('mcReplyInput');
+      if (!ta) return;
+      const content = ta.value.trim();
+      if (!content) return;
+      const anonymous = $('mcReplyAnon').checked;
+      try {
+        await api('/api/wall/' + encodeURIComponent(id) + '/replies', { method: 'POST', body: JSON.stringify({ content, anonymous }) });
+        ta.value = '';
+        $('mcReplyAnon').checked = false;
+        toast('已回复 ✓');
+        startCooldown('reply', 20, '回复');
+        await loadPost(id);
+      } catch (e) {
+        toast(e.message);
+        /* 服务端每人每 20 秒一条。被拦下来也把倒计时亮出来 ——
+         * 不然用户会对着一个能点、却永远发不出去的按钮反复点。 */
+        if (String(e.message).indexOf('秒') >= 0) startCooldown('reply', 20, '回复');
+      }
+    }
+
+    async function delReply(postId, replyId) {
+      if (!confirm('确定删除这条回复吗？')) return;
+      try {
+        await api('/api/wall/' + encodeURIComponent(postId) + '/replies/' + encodeURIComponent(replyId), { method: 'DELETE' });
+        toast('已删除');
+        await loadPost(postId);
+      } catch (e) { toast(e.message); }
+    }
+
+    /* ================= 限流倒计时 ================= */
+    /* 服务端的限流是硬的，前端摆个倒计时只是别让人对着一个按了没反应的按钮发呆。
+     * 两边都要有：倒计时走完了服务端照样可能拒绝，那就把它的错误显示出来。 */
+    function startCooldown(key, sec, verb) {
+      clearInterval(cdTimers[key]);
+      let left = sec;
+      const tick = () => {
+        const btn = document.querySelector('[data-cd="' + key + '"]');
+        const tip = document.getElementById('mcTip-' + key);
+        if (btn) btn.disabled = left > 0 || !!btn.dataset.lock;
+        if (tip) tip.textContent = left > 0 ? (left + ' 秒后可再' + verb) : '';
+        if (left <= 0) { clearInterval(cdTimers[key]); return; }
+        left--;
+      };
+      tick();
+      cdTimers[key] = setInterval(tick, 1000);
+    }
+    function clearCd() {
+      for (const k in cdTimers) clearInterval(cdTimers[k]);
+      cdTimers = {};
+    }
+
+    /* ================= 悄悄话 ================= */
+    function dmFootHtml() {
+      return '<div class="dm-foot-row">'
+        + '<textarea id="dmInput" placeholder="说点什么…（Enter 发送，Shift+Enter 换行）" maxlength="1000"></textarea>'
+        + '<button class="btn btn-primary" id="dmSend" style="margin:0">发送</button>'
+        + '</div>'
+        + '<div class="dm-tip" id="dmTip"></div>';
+    }
+
+    async function renderThread(thread) {
+      const head = $('mcHead'), body = $('mcBody'), foot = $('mcFoot');
+      const f0 = view.friend || null;
+
+      // 好友但还没聊过：给个明确入口，别让人对着空白发呆
+      if (!thread) {
+        foot.hidden = true;
+        foot.dataset.thread = '';
+        head.innerHTML = backHtml(false) + '<span>👤 ' + escapeText(f0 ? f0.name : '对方') + '</span>';
+        bindBack();
+        body.innerHTML = '<div class="empty-box">还没有和 ' + escapeText(f0 ? f0.name : '对方') + ' 的悄悄话<br>'
+          + '<button class="btn btn-primary" id="mcStartDm" style="margin-top:14px">✏️ 写第一条</button></div>';
+        const b = $('mcStartDm');
+        if (b) b.onclick = () => openCompose(f0 ? f0.id : 0);
+        return;
+      }
+
+      body.innerHTML = '<div class="empty-box">加载中…</div>';
+      let r;
+      try { r = await api('/api/messages/thread/' + encodeURIComponent(thread)); }
+      catch (e) {
+        foot.hidden = true;
+        head.innerHTML = backHtml(false) + '<span>悄悄话</span>';
+        bindBack();
+        body.innerHTML = '<div class="empty-box">' + escapeText(e.message) + '</div>';
+        return;
+      }
+
+      const f = f0 || friendByName(r.otherName);
+      const shown = revealedNames[thread] || r.otherName;
+      const ops = [];
+      // 「显示是谁」按钮：只有电教委员、且这条匿名会话是别人发给他的时候，服务端才会给 canReveal。
+      // 按钮本身不含任何身份信息，名字要按下去才向服务端要（逻辑与旧的 messages.html 一致）。
+      if (r.canReveal && !revealedNames[thread]) ops.push('<button class="btn btn-ghost mc-mini" id="mcReveal">👁 显示是谁</button>');
+      if (r.blocked) ops.push('<button class="btn btn-ghost mc-mini" id="mcUnblock">解除拉黑</button>');
+      ops.push('<span class="mc-menu-wrap"><button class="btn btn-ghost mc-icon-btn" id="mcMenuBtn" title="更多">⋯</button>'
+        + '<div class="mc-menu" id="mcMenu" hidden>'
+        + (r.blocked ? '' : '<button data-m="block">拉黑这个人</button>')
+        + (f ? '<button data-m="profile">查看资料</button>' : '')
+        + (f ? '<button data-m="export">导出聊天记录</button><button data-m="import">导入聊天记录</button>' : '')
+        + '<button data-m="delete">🗑 删除聊天记录</button>'
+        + '</div></span>');
+
+      const pres = f ? (f.online ? '🟢 在线' : (seenTs(f) ? ('最后在线 ' + fmtAgo(seenTs(f))) : '')) : '';
+      head.innerHTML = backHtml(false)
+        + (r.anonymous ? '🌫️ ' : '👤 ') + escapeText(shown)
+        + (r.anonymous && !revealedNames[thread] ? '<span class="mc-hint">（匿名会话）</span>' : '')
+        + (pres ? '<span class="mc-presence' + (f.online ? ' on' : '') + '">' + pres + '</span>' : '')
+        + '<span class="mc-head-ops">' + ops.join('') + '</span>';
+      bindBack();
+
+      // 输入区只在换会话时重建：同一个会话刷新（新消息、WS 推送）不能把正在打的字冲掉
+      if (foot.dataset.thread !== thread || !$('dmInput')) {
+        foot.dataset.thread = thread;
+        foot.innerHTML = dmFootHtml();
+        $('dmSend').onclick = () => sendDm(thread);
+        $('dmInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDm(thread); }
+        });
+      }
+      foot.hidden = false;
+      const canSend = !r.blocked && !r.blockedMe;
+      const ta = $('dmInput'), sb = $('dmSend');
+      ta.disabled = !canSend;
+      sb.disabled = !canSend;
+      sb.dataset.lock = canSend ? '' : '1';   // 标记住：限流倒计时结束后不许把禁用解开
+      $('dmTip').textContent = r.blocked ? '你把对方拉黑了，解除后才能继续发。'
+        : r.blockedMe ? '消息发送失败 —— 对方可能设置了限制。'
+        : 'Enter 发送 · Shift+Enter 换行';
+
+      /* 每个气泡都拼成**一行**，中间不留换行和缩进。
+       * 正文放在 .dm-text 里（只有它保留原文换行），外面那些节点是时间、已读、举报链接，
+       * 不是消息内容，绝不能跟着一起被 pre-wrap 渲染出来。 */
+      body.innerHTML = r.messages.map(m => {
+        // 已读/未读常驻：自己发的每条都得能看出对方看没看（数据就是 messages[].read）
+        const rd = m.mine
+          ? (' · <span class="' + (m.read ? 'mc-read' : 'mc-unread') + '">' + (m.read ? '已读' : '未读') + '</span>')
+          : '';
+        const meta = '<div class="dm-meta">' + escapeText(m.at) + rd + '</div>';
+        const report = m.mine ? ''
+          : '<div class="dm-meta"><span class="dm-report" data-id="' + m.id + '" style="cursor:pointer;text-decoration:underline">举报这条</span></div>';
+        return '<div class="dm-msg ' + (m.mine ? 'me' : 'them') + '">'
+          + '<span class="dm-text">' + escapeText(m.text) + '</span>'
+          + renderLinks(m.links) + meta + report + '</div>';
+      }).join('');
+      body.querySelectorAll('.dm-report').forEach(el => {
+        el.onclick = async () => {
+          const reason = prompt('举报原因（可留空）：');
+          if (reason === null) return;
+          try {
+            await api('/api/messages/' + el.dataset.id + '/report', { method: 'POST', body: JSON.stringify({ reason }) });
+            toast('已提交给电教委员');
+          } catch (e) { toast(e.message); }
+        };
+      });
+      body.scrollTop = body.scrollHeight;
+
+      if ($('mcReveal')) $('mcReveal').onclick = async () => {
+        if (!confirm('显示这条匿名悄悄话的发件人？（对方不会收到任何提示）')) return;
+        try {
+          const x = await api('/api/messages/thread/' + encodeURIComponent(thread) + '/reveal', { method: 'POST' });
+          revealedNames[thread] = x.name;
+          toast('这条是 ' + x.name);
+          renderThread(thread);
+        } catch (e) { toast(e.message); }
+      };
+      if ($('mcUnblock')) $('mcUnblock').onclick = () => blockThread(thread, false);
+      bindMenu(thread, f);
+      loadThreads();   // 进会话会标已读，顺手把左栏的未读红点刷新掉
+    }
+
+    async function sendDm(thread) {
+      const ta = $('dmInput'), btn = $('dmSend');
+      const text = ta.value.trim();
+      if (!text) return;
+      btn.disabled = true;   // 防连点：服务端 2 秒内只收一条，连点只会换来一串报错
+      try {
+        await api('/api/messages/thread/' + encodeURIComponent(thread), { method: 'POST', body: JSON.stringify({ text }) });
+        ta.value = '';
+        lastSent = { thread, text, ts: Date.now() };
+        await renderThread(thread);
+      } catch (e) { toast(e.message); }
+      finally { if (!btn.dataset.lock) btn.disabled = false; }
+    }
+
+    function bindMenu(thread, f) {
+      const btn = $('mcMenuBtn'), menu = $('mcMenu');
+      if (!btn || !menu) return;
+      btn.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; };
+      menu.onclick = (e) => {
+        const b = e.target.closest('[data-m]');
+        if (!b) return;
+        menu.hidden = true;
+        if (b.dataset.m === 'block') blockThread(thread, true);
+        else if (b.dataset.m === 'profile') openProfile(f && f.id);
+        else if (b.dataset.m === 'export') exportThread(thread);
+        else if (b.dataset.m === 'import') importThread(thread);
+        else if (b.dataset.m === 'delete') deleteThread(thread);
+      };
+    }
+    document.addEventListener('click', (e) => {
+      const menu = $('mcMenu');
+      if (menu && !menu.hidden && !e.target.closest('.mc-menu-wrap')) menu.hidden = true;
+    });
+
+    async function blockThread(thread, blocked) {
+      if (blocked && !confirm('拉黑后对方就发不进来了。确定拉黑吗？')) return;
+      try {
+        await api('/api/messages/block', { method: 'POST', body: JSON.stringify({ thread, blocked }) });
+        toast(blocked ? '已拉黑' : '已解除拉黑');
+        renderThread(thread);
+      } catch (e) { toast(e.message); }
+    }
+
+    /* 删除聊天记录（只删我这边）。
+     * 必须把"对方还看得到"讲清楚：同学以为"我一删对方也没了"，结果对方还能拿出来，
+     * 那才是真的出事。双方都删过之后，服务端才会把这段记录物理清除。 */
+    async function deleteThread(thread) {
+      if (!confirm('删除这个会话的聊天记录？\n\n'
+        + '· 只从你这边删除，对方仍然看得到，也仍然能给你发消息\n'
+        + '· 对方那边也删除之后，服务器才会永久清除，届时无法恢复\n'
+        + '· 删除后对方再发新消息，会话会重新出现（只有新消息）')) return;
+      try {
+        const r = await api('/api/messages/thread/' + encodeURIComponent(thread), { method: 'DELETE' });
+        toast(r && r.purged ? '双方都已删除，记录已永久清除' : '已从你这边删除');
+        await loadThreads();
+        navigate({ kind: 'empty' });
+      } catch (e) { toast(e.message); }
+    }
+
+    /* 导出 / 导入聊天记录：都是好友才给用（服务端也会拦）。
+     * 导出直接让浏览器去下载 —— 接口带 Content-Disposition: attachment，
+     * cookie 由浏览器自己带上，用不着 fetch 一把再拼 blob。 */
+    function exportThread(thread) {
+      const a = document.createElement('a');
+      a.href = '/api/messages/export?thread=' + encodeURIComponent(thread);
+      a.download = '';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    function importThread(thread) {
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = '.json,application/json';
+      inp.style.display = 'none';
+      inp.onchange = () => {
+        const file = inp.files && inp.files[0];
+        if (!file) { inp.remove(); return; }
+        const fr = new FileReader();
+        fr.onload = async () => {
+          let data;
+          try { data = JSON.parse(String(fr.result)); }
+          catch (_) { toast('这个文件不是有效的 JSON'); inp.remove(); return; }
+          try {
+            await api('/api/messages/import', { method: 'POST', body: JSON.stringify({ thread, data }) });
+            toast('导入完成');
+            renderThread(thread);
+          } catch (e) { toast('导入失败：' + e.message); }
+          inp.remove();
+        };
+        fr.onerror = () => { toast('读取文件失败'); inp.remove(); };
+        fr.readAsText(file, 'utf-8');
+      };
+      document.body.appendChild(inp);
+      inp.click();
+    }
+
+    /* ================= 右下角新消息通知 ================= */
+    const MAX_NOTIFY = 3;
+    function notifyCard(name, preview, thread) {
+      const box = $('mcNotify');
+      // 最多堆 3 个，多了把最旧的挤掉 —— 右下角糊满卡片比不提醒还烦
+      while (box.children.length >= MAX_NOTIFY) box.removeChild(box.firstChild);
+      const card = document.createElement('div');
+      card.className = 'mc-notify-card';
+      card.innerHTML = '<div class="mc-notify-head">💬 ' + escapeText(name) + '</div><div class="mc-notify-prev"></div>';
+      // 预览用 textContent：消息里可能有换行和别的字符，别让它有机会变成标签
+      card.querySelector('.mc-notify-prev').textContent = String(preview || '');
+      card.onclick = () => { card.remove(); openThread(thread); };
+      box.appendChild(card);
+      setTimeout(() => card.remove(), 6000);
+    }
+    /* 服务端只把 dm 推给收件人，正常收不到自己发的。但万一推了：
+     * 匿名会话里"我"看到的发件人也可能被算成匿名，光比名字认不出来，
+     * 所以用刚发出去的那条对一下（同会话、前 40 字相同、5 秒内）→ 当回声丢掉。 */
+    function isEcho(msg) {
+      return lastSent.thread === msg.thread
+        && (Date.now() - lastSent.ts) < 5000
+        && String(msg.preview || '') === lastSent.text.slice(0, 40);
+    }
+
+    /* ================= 好友资料卡 =================
+     * 只有好友能看（服务端也拦），内容按对方的显示开关给：
+     * 签名/生日关着的时候服务端**直接不下发**，这里拿到的就是空串。
+     * 所以"关掉了"和"没填"在界面上是同一个样子 —— 都显示一行灰色的"未公开"。 */
+    async function openProfile(userId) {
+      if (!userId) return;
+      const body = $('mcProfileBody');
+      body.innerHTML = '<div class="mc-hint">加载中…</div>';
+      $('mcProfile').hidden = false;
+      try {
+        const r = await api('/api/users/' + userId + '/profile');
+        body.innerHTML = profileHtml(r.profile);
+      } catch (e) {
+        body.innerHTML = `<div class="alert">${escapeText(e.message)}</div>`;
+      }
+    }
+    function closeProfile() { $('mcProfile').hidden = true; }
+    function profileHtml(p) {
+      if (!p) return '<div class="alert">没有拿到资料</div>';
+      const pos = [p.position, p.position2].filter(Boolean).join(' · ');
+      const presence = p.online ? '🟢 在线' : (p.lastSeenAt ? '最后在线 ' + escapeText(p.lastSeenAt) : '');
+      const row = (icon, label, value, hidden) => `
+        <div class="pf-row">
+          <span class="pf-ico">${icon}</span>
+          <span class="pf-k">${label}</span>
+          <span class="pf-v${hidden ? ' dim' : ''}">${hidden ? '未公开' : escapeText(value || '未填写')}</span>
+        </div>`;
+      // 生日显示成 "09-26"（服务端只存月日，没有年份）
+      const bd = p.birthday ? p.birthday.slice(5) + ' 月 ' + p.birthday.slice(8) + ' 日' : '';
+      const bdText = p.birthday ? `${Number(p.birthday.slice(5, 7))} 月 ${Number(p.birthday.slice(8))} 日` : '';
+      return `
+        <div class="pf-head">
+          <div class="pf-avatar">${escapeText((p.name || '?').slice(0, 1))}</div>
+          <div>
+            <div class="pf-name">${escapeText(p.name)}${p.self ? ' <span class="mc-hint">（我）</span>' : ''}</div>
+            <div class="pf-sub">${pos ? escapeText(pos) : '同学'}${presence ? ' · ' + presence : ''}${p.mutual ? ' · 互相好友' : (p.isFriend ? ' · 好友' : '')}</div>
+          </div>
+        </div>
+        ${row('✍️', '签名', p.signature, p.signatureHidden || !p.signature)}
+        ${row('🎂', '生日', bdText, p.birthdayHidden || !p.hasBirthday)}
+        <div class="mc-hint" style="margin-top:12px">
+          ${p.self
+            ? '想让别人看不到签名/生日？去「我的」里关掉对应的开关。'
+            : '签名和生日由对方自己决定公不公开；关掉的项这里不会显示。'}
+        </div>`;
+    }
+
+    /* ================= 加好友教程 =================
+     * 加好友的入口是"搜索框"，但搜索框本身看不出能加好友、更看不出加了有什么好处
+     * （互相加才是真好友、才免限流）。所以教程有三个入口：页面顶部说明里的链接、
+     * 搜索框旁边的 ❓、左栏空态里的按钮。
+     * 另外**第一次进消息中心会自动弹一次** —— 找不到入口的人不会去点按钮，
+     * 只能主动摆到他眼前；弹过就记在 localStorage，之后不再打扰。 */
+    const HELP_SEEN_KEY = 'cb2n-mc-help';
+    function openHelp() {
+      $('mcHelp').hidden = false;
+      try { localStorage.setItem(HELP_SEEN_KEY, '1'); } catch (_) {}
+    }
+    function closeHelp() { $('mcHelp').hidden = true; }
+    function bindHelp() {
+      const link = $('mcHelpLink'), btn = $('mcHelpBtn');
+      if (link) link.onclick = (e) => { e.preventDefault(); openHelp(); };
+      if (btn) btn.onclick = openHelp;
+      $('mcHelpClose').onclick = closeHelp;
+      $('mcHelpOk').onclick = closeHelp;
+      // 点遮罩关掉（和写悄悄话那个弹窗一个手感）
+      $('mcHelp').addEventListener('mousedown', (e) => { if (e.target.id === 'mcHelp') closeHelp(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('mcHelp').hidden) closeHelp(); });
+      // 资料卡的关闭方式（和上面保持一致）
+      $('mcProfileClose').onclick = closeProfile;
+      $('mcProfileOk').onclick = closeProfile;
+      $('mcProfile').addEventListener('mousedown', (e) => { if (e.target.id === 'mcProfile') closeProfile(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('mcProfile').hidden) closeProfile(); });
+    }
+
+    /* ================= 好友 + 搜索 ================= */
+    async function runSearch(q) {
+      const box = $('mcList');
+      if (!q) { query = ''; renderLeft(); return; }
+      query = q;
+      box.innerHTML = '<div class="empty-box" style="margin:12px;padding:22px 12px;font-size:13px">搜索中…</div>';
+      try {
+        const r = await api('/api/users/search?q=' + encodeURIComponent(q));
+        if (query !== q) return;   // 手比请求快：只认最后一次输入的结果
+        if (!r.users || !r.users.length) {
+          box.innerHTML = '<div class="empty-box" style="margin:12px;padding:22px 12px;font-size:13px">没有找到这个同学</div>';
+          return;
+        }
+        box.innerHTML = r.users.map(searchRowHtml).join('');
+      } catch (e) {
+        if (query === q) box.innerHTML = '<div class="empty-box" style="margin:12px;padding:22px 12px;font-size:13px">' + escapeText(e.message) + '</div>';
+      }
+    }
+    function searchRowHtml(u) {
+      const sub = [];
+      if (u.nickname) sub.push('昵称：' + u.nickname);
+      if (u.position) sub.push(u.position);
+      return '<div class="dm-side-item" data-act="sr">'
+        + '<div class="dm-side-main">'
+        + '<div class="dm-side-name">👤 ' + escapeText(u.name) + '</div>'
+        + '<div class="dm-side-prev">' + escapeText(sub.join(' · ') || '这个同学还没填昵称') + '</div>'
+        + '</div>'
+        + (u.isFriend
+          ? '<button class="btn btn-ghost mc-mini" data-drop="' + u.id + '" title="点击取消好友">已添加</button>'
+          : '<button class="btn btn-primary mc-mini" data-add="' + u.id + '">加好友</button>')
+        + '</div>';
+    }
+    async function addFriend(id) {
+      try {
+        await api('/api/friends', { method: 'POST', body: JSON.stringify({ userId: id }) });
+        toast('已加为好友');
+        await loadFriends();
+        runSearch(query);
+      } catch (e) { toast(e.message); }
+    }
+    async function removeFriend(id) {
+      const f = friends.find(x => x.id === id);
+      if (!confirm('确定把 ' + (f ? f.name : '这位同学') + ' 从好友里移除吗？')) return;
+      try {
+        await api('/api/friends/' + id, { method: 'DELETE' });
+        toast('已移除');
+        await loadFriends();
+        runSearch(query);
+      } catch (e) { toast(e.message); }
+    }
+
+    /* ================= 写悄悄话 ================= */
+    function openCompose(preUserId) {
+      $('mcCompose').hidden = false;
+      $('mcComposeMsg').innerHTML = '';
+      loadContacts().then(() => { if (preUserId) $('mcTo').value = String(preUserId); });
+      setTimeout(() => { const t = $('mcText'); if (t) t.focus(); }, 60);
+    }
+    function closeCompose() { $('mcCompose').hidden = true; }
+    async function loadContacts() {
+      try {
+        const r = await api('/api/messages/contacts');
+        contacts = (r.users || []).filter(u => !u.blockedMe);   // 我拉黑的人不列出（省得发不出去还纳闷）
+      } catch (_) { contacts = []; }
+      $('mcTo').innerHTML = contacts.map(u =>
+        '<option value="' + u.id + '">' + escapeText(u.name) + (u.position ? '（' + escapeText(u.position) + '）' : '') + '</option>'
+      ).join('');
+    }
+    async function sendCompose() {
+      const msg = $('mcComposeMsg');
+      msg.innerHTML = '';
+      const to = Number($('mcTo').value);
+      const text = $('mcText').value.trim();
+      const anonymous = $('mcAnon').checked;
+      if (!to) { msg.innerHTML = '<div class="alert">请选择收件人</div>'; return; }
+      if (!text) { msg.innerHTML = '<div class="alert">内容不能为空</div>'; return; }
+      try {
+        const r = await api('/api/messages', { method: 'POST', body: JSON.stringify({ to, text, anonymous }) });
+        closeCompose();
+        $('mcText').value = '';
+        $('mcAnon').checked = false;
+        lastSent = { thread: r.thread, text, ts: Date.now() };
+        await loadThreads();
+        navigate({ kind: 'thread', thread: r.thread });
+      } catch (e) { msg.innerHTML = '<div class="alert">' + escapeText(e.message) + '</div>'; }
+    }
+
+    /* ================= 启动 ================= */
+    (async () => {
+      try { const r = await api('/api/me'); me = r.user; } catch (_) { me = null; }
+      const area = $('authArea');
+      if (me) {
+        area.innerHTML = '<span class="user-chip">' + escapeText(me.displayName) + '</span><button class="btn-ghost btn" id="out">登出</button>';
+        $('out').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+      }
+      if (!me) {
+        // 没登录：api() 已经弹了登录框（且它的 promise 挂住不返回），这里把空态摆好就行
+        $('mcHead').innerHTML = '<span>💬 消息中心</span>';
+        $('mcBody').innerHTML = '<div class="empty-box">登录后就能看到消息了</div>';
+        $('mcList').innerHTML = '<div class="empty-box" style="margin:12px;padding:22px 12px;font-size:13px">请先登录</div>';
+        return;
+      }
+      await Promise.all([loadThreads(), loadFriends()]);
+      setView(parseHash());   // /messages.html#wall 直接落在留言墙，其它 hash 也认
+      $('mcNewBtn').onclick = () => openCompose(0);
+      $('mcComposeClose').onclick = closeCompose;
+      $('mcComposeCancel').onclick = closeCompose;
+      $('mcComposeSend').onclick = sendCompose;
+      bindHelp();
+      bindSide();
+      // 第一次来：直接把教程摆出来（只此一次）
+      let helpSeen = false;
+      try { helpSeen = !!localStorage.getItem(HELP_SEEN_KEY); } catch (_) {}
+      if (!helpSeen) openHelp();
+
+      // 实时：有人发悄悄话就刷新列表 + 右下角弹卡片；留言墙有动静就刷新当前那一屏
+      connectSync((msg) => {
+        if (!msg) return;
+        if (msg.type === 'wall') {
+          if (view.kind === 'wall') loadWallList();
+          else if (view.kind === 'post') loadPost(view.postId);
+          return;
+        }
+        if (msg.type !== 'dm') return;
+        if (msg.fromName && me.displayName && msg.fromName === me.displayName) return;   // 自己发的不弹
+        if (isEcho(msg)) return;
+        if (view.kind === 'thread' && view.thread === msg.thread) { renderThread(msg.thread); return; }   // 正在看这个会话：直接刷新，不弹
+        loadThreads();
+        notifyCard(msg.fromName || '有人', msg.preview || '', msg.thread);
+      }, () => {
+        /* 断线重连：断线期间别人发的悄悄话/留言我们都没收到事件，
+         * 这里主动补拉一次，把断线期间漏掉的补上。 */
+        loadThreads();
+        if (view.kind === 'wall') loadWallList();
+        else if (view.kind === 'post') loadPost(view.postId);
+        else if (view.kind === 'thread') renderThread(view.thread);
+      });
+    })();
+  </script>
+  <script src="/js/nav.js?v=v2.37"></script>
+</body>
+</html>

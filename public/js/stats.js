@@ -2,10 +2,13 @@
 (function () {
   let days = 30;
 
+  // 范围对应的中文名（区间文字由后端给出，这里只标范围名）
+  const RANGE_NAME = { 7: '最近 7 天', 30: '最近 30 天', 0: '本学期全部', '-1': '所有' };
+
   async function load() {
     const { range, stats } = await api(`/api/stats?days=${days}`);
     document.getElementById('rangeNote').textContent =
-      `统计区间：${range.from} ~ ${range.to}（作业条数按内容非空行计算）`;
+      `${RANGE_NAME[days] || ''}：${range.from} ~ ${range.to}（作业条数按内容非空行计算）`;
 
     // 排序：按条数降序
     const sorted = stats.slice().sort((a, b) => b.items - a.items);

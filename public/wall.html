@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>留言墙已并入消息中心 · 高一（11）班</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%AC%3C/text%3E%3C/svg%3E">
+  <meta name="robots" content="noindex">
+  <!-- 留言墙和悄悄话合并成「消息中心」了。这个壳只负责把老地址送过去：
+       用 location.replace 而不是 href=，免得在历史记录里留一条"又回到墙"，
+       用户按返回键会来回弹。带上 #wall，落地就直接选中留言墙。 -->
+  <script>
+    location.replace('/messages.html#wall');
+  </script>
+</head>
+<body>
+  <p style="font-family:system-ui,sans-serif;padding:24px;color:#6b7280">
+    留言墙已经并入「消息中心」了，正在跳转…<br>
+    没反应就点这里：<a href="/messages.html#wall">💬 消息中心</a>
+  </p>
+</body>
+</html>

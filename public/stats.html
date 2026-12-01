@@ -8,7 +8,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="theme-color" content="#5b7cfa">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
   <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
 <body>
@@ -19,12 +19,13 @@
     <div class="auth-area"></div>
   </header>
 
-  <main class="main">
+  <main class="main stats-wrap">
     <!-- 范围切换 -->
     <div class="tabs" id="rangeTabs">
       <button class="tab" data-days="7">最近 7 天</button>
       <button class="tab active" data-days="30">最近 30 天</button>
       <button class="tab" data-days="0">本学期全部</button>
+      <button class="tab" data-days="-1">所有</button>
     </div>
 
     <div id="statsWrap">
@@ -48,11 +49,12 @@
     <div></div>
   </footer>
 
-  <script src="/js/common.js"></script>
+  <script src="/js/common.js?v=v2.37"></script>
   <script>
     ensureThemeUI();
     document.getElementById('version').textContent = App.VERSION;
   </script>
-  <script src="/js/stats.js"></script>
+  <script src="/js/stats.js?v=v2.37"></script>
+  <script src="/js/nav.js?v=v2.37"></script>
 </body>
 </html>

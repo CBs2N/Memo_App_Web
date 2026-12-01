@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#5b7cfa">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="备忘录">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
 </head>
 <body>
   <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
@@ -43,11 +43,16 @@
       <div id="setupForm" hidden>
         <div class="alert info">
           首次登录，请选择职位并设置新密码。<br>
-          选择职位后才能使用编辑功能。职位有名额限制，已被选满的职位不可选。
+          选择职位后才能使用编辑功能。职位有名额限制，已被选满的职位不可选。<br>
+          <b>每人最多两个职位</b>：选了具体职位后，下面会出现「第二职位」，可以不选。
         </div>
         <div class="field">
           <label>选择职位</label>
           <select id="position"></select>
+        </div>
+        <div class="field" id="position2Field" hidden>
+          <label>第二职位（可选，也可以以后再让管理员加）</label>
+          <select id="position2"></select>
         </div>
         <div class="field">
           <label>新密码（至少 6 位）</label>
@@ -68,7 +73,7 @@
     <div></div>
   </footer>
 
-  <script src="/js/common.js"></script>
-  <script src="/js/login.js"></script>
+  <script src="/js/common.js?v=v2.37"></script>
+  <script src="/js/login.js?v=v2.37"></script>
 </body>
 </html>

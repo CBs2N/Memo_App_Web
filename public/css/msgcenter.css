@@ -1,0 +1,167 @@
+/* ================= 消息中心（悄悄话 + 留言墙） =================
+   只被 messages.html 引入，所以这里不担心影响别的页面。
+   骨架尽量复用 style.css 里已有的：.dm-*（会话骨架/气泡）、.btn-*、.panel、
+   .field textarea、.empty-box、.link-*（推歌卡片由 renderLinks 输出）。
+   本文件只放这个页面独有的东西：双栏布局、分组列表、留言卡片、回复、
+   右下角通知、⋯ 菜单、窄屏两级视图。
+   主题是 common.js 在 <html> 上打的 data-theme="dark"，颜色一律取 CSS 变量。 */
+
+/* ---------- 双栏骨架 ---------- */
+.mc-wrap { max-width: 1080px; margin: 0 auto; display: flex; gap: 14px;
+  height: calc(100vh - 235px); min-height: 460px; }
+
+/* 左栏自己管滚动：搜索框和分组标题固定，只有会话列表滚 */
+.mc-side { width: 300px; flex: none; background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; }
+
+.mc-search-row { display: flex; gap: 8px; align-items: center; padding: 10px 12px;
+  border-bottom: 1px solid var(--border); }
+.mc-search-row input { flex: 1; min-width: 0; padding: 8px 12px; font-size: 13px; font-family: inherit;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); }
+.mc-search-row input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(91,124,250,.16); }
+.mc-new-btn { flex: none; margin: 0; padding: 8px 11px; line-height: 1; }
+
+.mc-list { flex: 1; overflow: auto; }
+
+/* 分组标题吸顶：会话多了往下滚时，"好友 / 其他会话" 得一直看得见，
+   否则滚到一半就分不清上面那截是哪一组了 */
+.mc-group { position: sticky; top: 0; z-index: 2; padding: 8px 14px 5px;
+  font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--muted);
+  background: var(--bg); border-bottom: 1px solid var(--border); }
+.mc-list .empty-box { margin: 16px 12px; padding: 22px 12px; font-size: 13px; }
+
+/* 在线状态点：好友列表里用它代替一行文字说"人在不在" */
+.mc-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #c3cad8; }
+.mc-dot.on { background: #2bb673; box-shadow: 0 0 0 3px rgba(43,182,115,.18); }
+.mc-presence { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.mc-presence.on { color: #2bb673; }
+html[data-theme="dark"] .mc-presence.on { color: #4fd18d; }
+
+.mc-tag { flex: none; font-size: 11px; font-weight: 700; color: var(--muted);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 0 7px; }
+.mc-mini { flex: none; margin: 0; padding: 4px 10px; font-size: 12px; }
+.mc-mini[data-drop] { color: var(--muted); }
+
+/* 标题栏右侧那一串按钮：靠 margin-left:auto 顶到最右 */
+.mc-head-ops { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
+.mc-hint { font-weight: 400; font-size: 12px; color: var(--muted); }
+
+/* 返回按钮只在窄屏两级视图里出现：宽屏两栏都摆着，返回无处可去。
+   .always 给"留言详情"用 —— 那一条在宽屏也该能退回列表。 */
+.mc-back { display: none; flex: none; margin: 0; padding: 4px 10px; font-size: 12px; }
+.mc-back.always { display: inline-flex; }
+
+/* ---------- ⋯ 菜单 ---------- */
+.mc-menu-wrap { position: relative; display: inline-flex; }
+.mc-icon-btn { margin: 0; padding: 2px 11px; font-size: 16px; line-height: 1.2; }
+.mc-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 168px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: var(--shadow-lg); padding: 6px; }
+.mc-menu button { display: block; width: 100%; text-align: left; background: transparent;
+  color: var(--text); font-size: 13px; padding: 8px 10px; border-radius: 8px; }
+.mc-menu button:hover { background: var(--bg); }
+
+/* 已读/未读常驻：自己发的每条都得能一眼看出对方看没看 */
+.mc-read { opacity: .85; }
+.mc-unread { color: #ffd77a; font-weight: 700; }
+
+/* ---------- 留言墙 ---------- */
+/* 选择器带上 .panel.wide：发布框复用了 .panel.wide 的皮肤，那两条规则是 (0,2,0)，
+   不带这两级的话 max-width:780px 和 margin:auto 会盖掉这里的收窄 */
+.panel.wide.mc-post-panel { margin: 0; padding: 14px 16px; width: 100%; max-width: 100%; }
+.mc-post-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mc-check { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; }
+.mc-check input { width: auto; margin: 0; }
+.mc-check-block { align-items: flex-start; }
+.mc-check-block input { margin-top: 3px; }
+.mc-inline-msg:empty { display: none; }
+
+.wall-post { background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  padding: 14px 18px; box-shadow: var(--shadow); margin-bottom: 12px;
+  animation: mcFadeUp .3s ease both; }
+.wall-post:last-child { margin-bottom: 0; }
+.mc-clickable { cursor: pointer; transition: border-color .15s, transform .15s; }
+.mc-clickable:hover { border-color: #c8d5fb; transform: translateY(-1px); }
+html[data-theme="dark"] .mc-clickable:hover { border-color: #3b4a6b; }
+.mc-post-full { animation: none; }
+
+.wall-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wall-author { font-weight: 800; font-size: 14px; }
+.wall-author.anon { color: var(--muted); }
+.wall-time { font-size: 12px; color: var(--muted); }
+/* 设备标签：比时间更弱化一档，属于"顺带看一眼"的信息，不该抢留言本身的注意力 */
+.wall-dev { font-size: 11.5px; color: var(--muted); margin-left: 8px; white-space: nowrap;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 1px 8px; }
+.wall-body { margin-top: 8px; font-size: 15px; line-height: 1.75;
+  white-space: pre-wrap; word-break: break-word; }
+.wall-del { margin: 0; padding: 3px 10px; font-size: 12px; }
+.mc-del-inline { margin-left: auto; }
+
+/* ---------- 留言详情 + 回复 ---------- */
+.mc-sub-title { font-size: 13px; font-weight: 800; color: var(--muted); margin: 2px 0 10px; }
+.mc-reply { background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 11px 14px; margin-bottom: 10px; animation: mcFadeUp .25s ease both; }
+.mc-reply:last-child { margin-bottom: 0; }
+.mc-reply-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mc-reply-author { font-weight: 700; font-size: 13.5px; }
+.mc-reply-author.anon { color: var(--muted); }
+.mc-reply-body { margin-top: 6px; font-size: 14px; line-height: 1.7;
+  white-space: pre-wrap; word-break: break-word; }
+
+/* ---------- 输入区 ---------- */
+/* 本页的输入框比悄悄话页窄一档，默认那几个 textarea 是浏览器原生的样子，补上皮肤 */
+.mc-main .dm-foot textarea { padding: 10px 12px; font-size: 14px; font-family: inherit;
+  border: 1px solid var(--border); border-radius: 11px; background: var(--bg); color: var(--text); }
+.mc-main .dm-foot textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(91,124,250,.16); }
+html[data-theme="dark"] .mc-main .dm-foot textarea { background: #1c2333; border-color: #35405c; }
+.dm-body > .empty-box { margin: auto; }
+
+/* ---------- 右下角新消息通知 ---------- */
+/* 用 fixed 贴右下角，和顶部那个 toast 分工不同：toast 是"操作反馈"（转瞬即逝、
+   不用理会），这里是"有人找你"，要点得动、能回溯，所以必须能点。
+   bottom 让开 136px：主题切换按钮是 fixed 在 right:20px / bottom:80px 的（见 style.css），
+   从 18px 起往上堆三张卡片正好会盖住它。 */
+.mc-notify { position: fixed; right: 18px; bottom: 136px; z-index: 9500;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.mc-notify-card { pointer-events: auto; width: min(320px, calc(100vw - 36px));
+  background: var(--card); border: 1px solid var(--border); border-left: 3px solid var(--primary);
+  border-radius: 14px; padding: 11px 14px; box-shadow: var(--shadow-lg); cursor: pointer;
+  animation: mcSlideIn .24s ease both; transition: transform .15s; }
+.mc-notify-card:hover { transform: translateX(-3px); }
+.mc-notify-head { font-size: 13.5px; font-weight: 800; }
+.mc-notify-prev { margin-top: 3px; font-size: 12.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@keyframes mcFadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes mcSlideIn { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .wall-post, .mc-reply, .mc-notify-card { animation: none; }
+}
+
+/* ---------- 窄屏：列表 → 点进去看详情 两级 ---------- */
+/* 手机上不做抽屉（左栏抽屉由公用样式统一处理），这里就是最直白的两级视图：
+   没选东西时只有列表，选了就整屏显示详情，靠左上角返回退回列表。 */
+@media (max-width: 720px) {
+  .mc-wrap { flex-direction: column; height: auto; min-height: 0; }
+  .mc-side { width: auto; }
+  .mc-main { min-height: 70vh; }
+  .mc-wrap.has-detail .mc-side { display: none; }
+  .mc-wrap:not(.has-detail) .mc-main { display: none; }
+  .mc-back { display: inline-flex; }
+}
+
+/* ---------- 好友资料卡 ---------- */
+.pf-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.pf-avatar {
+  width: 46px; height: 46px; border-radius: 50%; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, var(--primary), #7a6cf0);
+}
+.pf-name { font-size: 17px; font-weight: 800; }
+.pf-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.pf-row { display: flex; align-items: baseline; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); }
+.pf-ico { flex: none; font-size: 15px; }
+.pf-k { flex: none; width: 42px; font-size: 13px; color: var(--muted); }
+.pf-v { font-size: 13.5px; color: var(--text); word-break: break-word; }
+.pf-v.dim { color: var(--muted); font-style: italic; }

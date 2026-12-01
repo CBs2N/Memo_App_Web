@@ -8,7 +8,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="theme-color" content="#5b7cfa">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
   <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
 <body>
@@ -26,6 +26,7 @@
         <button class="tab active" data-view="today">今日</button>
         <button class="tab" data-view="week">全周</button>
       </div>
+      <button class="btn btn-ghost" id="swapBtn" hidden>🔄 换课</button>
       <button class="btn btn-ghost" id="editBtn" hidden>✏️ 编辑课表</button>
     </div>
 
@@ -46,8 +47,40 @@
       <div id="editMsg" style="margin-top:10px"></div>
     </div>
 
+    <!-- 换课面板（仅超管） -->
+    <div class="panel tt-edit-panel" id="swapPanel" hidden>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <b style="font-size:15px">🔄 换课（调课）</b>
+        <button class="btn btn-ghost" id="swapClose" style="margin:0">关闭</button>
+      </div>
+      <div class="alert info" style="margin-bottom:12px">
+        勾选<b>两个时段</b>（可跨天，如周二与周四对调），点「互换」。<b>时间保持不变</b>，只交换两节课的内容。<br>
+        需要把课换到中午时，直接点带 🍚 的<b>中午行</b>（如「午餐 + 午休」）一起勾选 —— 换完这节就在中午上，
+        原来的午餐午休退回另一个时段。中午那一行的起止时间可以在「✏️ 编辑课表」里改。<br>
+        <b>永久生效</b>：一直按换后的上；<b>仅生效一次</b>：只在选定的那一周生效，下周自动回到原配置。
+      </div>
+      <div id="swapPickBar" style="margin-bottom:10px;font-size:14px;color:var(--muted)">已选 0 / 2 个课程</div>
+      <div id="swapGrid" style="max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:10px"></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px">
+        <select id="swapMode" style="padding:8px 12px;border:1px solid var(--border);border-radius:9px;font-size:14px">
+          <option value="perm">永久生效</option>
+          <option value="temp">仅生效一次（该周结束后自动还原）</option>
+        </select>
+        <select id="swapWeek" hidden style="padding:8px 12px;border:1px solid var(--border);border-radius:9px;font-size:14px"></select>
+        <button class="btn btn-primary" id="swapDo" disabled style="flex:1;min-width:140px">互换选中的两节课</button>
+        <button class="btn btn-ghost" id="swapClear">清空选择</button>
+      </div>
+      <div id="swapMsg" style="margin-top:10px"></div>
+
+      <div style="margin-top:22px">
+        <b style="font-size:15px">当前换课</b>
+        <div id="swapList" style="margin-top:10px"></div>
+      </div>
+    </div>
+
     <!-- 今日视图 -->
     <div id="todayView">
+      <div id="holidayBar" class="tt-holiday" hidden></div>
       <div class="tt-now" id="ttNow" hidden></div>
       <div id="ttTodayList"></div>
     </div>
@@ -66,7 +99,9 @@
     <div></div>
   </footer>
 
-  <script src="/js/common.js"></script>
-  <script src="/js/timetable.js"></script>
+  <script src="/js/common.js?v=v2.37"></script>
+  <script src="/js/timetable-rules.js?v=v2.37"></script>
+  <script src="/js/timetable.js?v=v2.37"></script>
+  <script src="/js/nav.js?v=v2.37"></script>
 </body>
 </html>

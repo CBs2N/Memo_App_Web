@@ -10,7 +10,136 @@
   <meta name="theme-color" content="#5b7cfa">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="备忘录">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
+  <style>
+    /* ===== 原版日志：终端（命令行）样式 ===== */
+    .terminal {
+      background: #0d1117; border: 1px solid #30363d; border-radius: 12px;
+      overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      font-family: Consolas, 'Courier New', 'SF Mono', monospace;
+    }
+    .term-bar {
+      display: flex; align-items: center; gap: 7px; padding: 9px 13px;
+      background: #161b22; border-bottom: 1px solid #30363d;
+    }
+    .term-bar .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .term-bar .dot.red { background: #ff5f56; }
+    .term-bar .dot.yellow { background: #ffbd2e; }
+    .term-bar .dot.green { background: #27c93f; }
+    .term-body {
+      padding: 14px 16px; max-height: 540px; overflow: auto;
+      color: #c9d1d9; font-size: 12.5px; line-height: 1.75; white-space: pre-wrap; word-break: break-all;
+      text-align: left;
+    }
+    .term-line { text-align: left; }
+    .term-body::-webkit-scrollbar { width: 8px; }
+    .term-body::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+    .term-line .tt { color: #8b949e; }          /* 时间戳 */
+    .term-line .actor { color: #79c0ff; }        /* IP / 账号 */
+    .term-line .dim { color: #6e7681; }
+    .term-cursor { display: inline-block; width: 8px; height: 14px; background: #3fb950; vertical-align: -2px; animation: blink 1s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    /* 模型卡片：一张卡片 = 一整套服务商配置（地址 + Key + 模型） */
+    .model-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+    .model-cards:empty::before {
+      content: "还没有添加模型 —— 添加后同学才能使用 AI 助手";
+      display: block; padding: 14px; text-align: center; font-size: 13px; color: var(--muted);
+      border: 1px dashed var(--border); border-radius: 12px;
+    }
+    .model-card {
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+      background: var(--card); position: relative;
+    }
+    .model-card .mc-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;
+    }
+    .model-card .mc-title { font-weight: 700; font-size: 13px; color: var(--primary); }
+    .model-card .mc-acts { display: flex; gap: 6px; }
+    /* 「默认」选择器放最左边，卡片选中时整张描边，一眼看出默认是哪个 */
+    .model-card .mc-def {
+      display: flex; align-items: center; gap: 5px; cursor: pointer;
+      font-size: 12.5px; font-weight: 700; color: var(--muted); user-select: none;
+    }
+    .model-card .mc-def input { width: auto; margin: 0; cursor: pointer; }
+    .model-card:has(.mc-def-radio:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+    .model-card:has(.mc-def-radio:checked) .mc-def { color: var(--primary); }
+    .model-card .mc-del {
+      border: none; background: #fde8eb; color: var(--danger); border-radius: 8px;
+      padding: 3px 10px; font-size: 12px; cursor: pointer; font-weight: 700;
+    }
+    html[data-theme="dark"] .model-card .mc-del { background: #3a2330; }
+    .model-card .mc-test {
+      border: 1px solid var(--border); background: transparent; color: var(--primary);
+      border-radius: 8px; padding: 3px 10px; font-size: 12px; cursor: pointer; font-weight: 700;
+    }
+    .model-card .mc-test:disabled { opacity: .5; cursor: default; }
+    .model-card .mc-grid { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; }
+    /* 接口地址和 Key 通常比显示名长，占满整行免得被截着看不全 */
+    .model-card .mc-grid .mc-wide { grid-column: 1 / -1; }
+    @media (max-width: 640px) { .model-card .mc-grid { grid-template-columns: 1fr; } }
+    .model-card .mc-grid label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+    .model-card .mc-grid input {
+      width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      font-size: 13px; font-family: inherit;
+    }
+    html[data-theme="dark"] .model-card .mc-grid input { background: #1c2333; border-color: #35405c; color: var(--text); }
+    .model-card .mc-result {
+      margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 12.5px;
+      background: var(--bg); border: 1px solid var(--border); word-break: break-word;
+    }
+    .model-card .mc-result.ok { color: var(--success, #1a7f37); }
+    .model-card .mc-result.bad { color: var(--danger); }
+
+    /* ===== 主页布局编辑器 ===== */
+    .hb-list { display: flex; flex-direction: column; gap: 10px; }
+    .hb-row {
+      display: flex; gap: 10px; align-items: flex-start;
+      border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 10px 12px;
+    }
+    .hb-row.dragging { opacity: .55; border-style: dashed; }
+    .hb-row.hb-off { background: rgba(127,140,170,.07); }
+    .hb-row.hb-off .hb-name { color: var(--muted); }
+    .hb-handle {
+      flex: 0 0 auto; cursor: grab; user-select: none; padding: 2px 4px;
+      font-size: 18px; line-height: 1.1; color: var(--muted); letter-spacing: -2px;
+    }
+    .hb-handle:active { cursor: grabbing; }
+    .hb-main { flex: 1; min-width: 0; }
+    .hb-rowhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .hb-name { font-weight: 800; font-size: 14px; }
+    .hb-kind {
+      font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+      border-radius: 8px; padding: 1px 7px;
+    }
+    .hb-rowhead .hb-vis {
+      display: flex; align-items: center; gap: 5px; margin-left: auto;
+      font-size: 12.5px; font-weight: 700; color: var(--muted); cursor: pointer; user-select: none;
+    }
+    .hb-rowhead .hb-vis input { width: auto; margin: 0; cursor: pointer; }
+    .hb-rowhead .hb-del { padding: 3px 10px; font-size: 12px; }
+    .hb-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 9px; }
+    .hb-grid label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+    .hb-grid input, .hb-grid textarea {
+      width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      font-size: 13px; font-family: inherit;
+    }
+    .hb-grid textarea { resize: vertical; min-height: 56px; }
+    html[data-theme="dark"] .hb-grid input, html[data-theme="dark"] .hb-grid textarea { background: #1c2333; border-color: #35405c; color: var(--text); }
+    .hb-fixed { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+    @media (max-width: 640px) { .hb-rowhead .hb-vis { margin-left: 0; } }
+
+    /* 公告级别标签（配色与主页一致） */
+    .lv-tag {
+      display: inline-block; font-size: 11px; font-weight: 800; border-radius: 10px;
+      padding: 1px 8px; vertical-align: 1px; white-space: nowrap;
+    }
+    .lv-tag.urgent { background: #fdecea; color: #c0392b; border: 1px solid #f3c0bb; }
+    .lv-tag.important { background: #fff5e6; color: #b26a00; border: 1px solid #f2d7ab; }
+    html[data-theme="dark"] .lv-tag.urgent { background: #3d1f1f; color: #ff9b90; border-color: #6b2f2a; }
+    html[data-theme="dark"] .lv-tag.important { background: #3a2c14; color: #ffc971; border-color: #6b551f; }
+  </style>
 </head>
 <body>
   <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
@@ -27,8 +156,14 @@
     <div class="tabs" id="adminTabs">
       <button class="tab active" data-tab="users">用户管理</button>
       <button class="tab" data-tab="notice" id="tabNoticeBtn">公告管理</button>
+      <button class="tab" data-tab="home" id="tabHomeBtn">主页布局</button>
+      <button class="tab" data-tab="weather" id="tabWeatherBtn">天气</button>
       <button class="tab" data-tab="countdown" id="tabCountdownBtn">倒计时</button>
       <button class="tab" data-tab="term" id="tabTermBtn">学期设置</button>
+      <button class="tab" data-tab="holiday" id="tabHolidayBtn">假期/调休</button>
+      <button class="tab" data-tab="push" id="tabPushBtn">每日推送</button>
+      <button class="tab" data-tab="ai" id="tabAiBtn">AI 助手</button>
+      <button class="tab" data-tab="dm" id="tabDmBtn">悄悄话举报</button>
       <button class="tab" data-tab="logs" id="tabLogsBtn">操作日志</button>
     </div>
 
@@ -43,11 +178,24 @@
           <thead>
             <tr>
               <th>姓名</th><th>账号</th><th>学号</th><th>职位</th>
-              <th>角色</th><th>状态</th><th>操作</th>
+              <th>角色</th><th>状态</th><th>性别</th><th>最后访问</th><th>操作</th>
             </tr>
           </thead>
           <tbody id="userTbody"></tbody>
         </table>
+      </div>
+
+      <!-- 职位名额（仅电教委员可见，见 admin.js）。没改过的职位一直跟着系统默认值走 -->
+      <div class="panel wide" id="posLimitBox" hidden style="margin-top:24px">
+        <div class="section-title" style="margin:0 0 10px">职位名额</div>
+        <div class="alert info">
+          每个职位最多能有几个人。改完<b>立即生效</b>（首次登录选职位、后台设权限都按这里的名额判断）。<br>
+          <b>「我不是以上职位」不限名额，不能改。</b>没改过的职位继续跟着系统默认值走（例如课代表默认 3 人）。<br>
+          <b>名额不能小于当前已选人数</b>，否则会出现已经超编、谁都没法调整的状态。
+        </div>
+        <div id="posLimitList" style="overflow:auto"></div>
+        <button class="btn-primary btn" id="posLimitSave" style="width:100%;margin-top:12px">保存职位名额</button>
+        <div id="posLimitMsg" style="margin-top:12px"></div>
       </div>
     </div>
 
@@ -77,14 +225,79 @@
     <div class="tab-pane" id="pane-notice" hidden>
       <div class="section-title" style="margin-bottom:16px">公告管理</div>
       <div class="panel narrow">
-        <div class="alert info">公告显示在主页顶部横条，点击可查看详情。过期日期当天结束后自动隐藏（留空=永久显示）。</div>
+        <div class="alert info">公告显示在主页顶部横条，点击可查看详情。过期日期当天结束后自动隐藏（留空=永久显示）。<br>
+          <b>紧急</b>公告在主页红色高亮，并且会在同学下次打开主页时弹出提醒（一条公告对一个人只弹一次）。</div>
         <div class="field"><label>标题</label><input id="noticeTitle" placeholder="如：明天运动会，7:20 操场集合" maxlength="100"></div>
         <div class="field"><label>内容（可选）</label><textarea id="noticeContent" rows="3" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:11px;font:inherit;font-size:15px;background:#fff;color:var(--text)" maxlength="2000" placeholder="补充说明…"></textarea></div>
+        <div class="field">
+          <label>级别</label>
+          <select id="noticeLevel">
+            <option value="normal" selected>通知（默认）</option>
+            <option value="important">重要</option>
+            <option value="urgent">紧急</option>
+          </select>
+        </div>
         <div class="field"><label>过期日期（可选，当天结束后隐藏）</label><input type="date" id="noticeExpires"></div>
+        <div class="field">
+          <label>附件（可选，图片 ≤10MB，文档/压缩包 ≤100MB，可多选）</label>
+          <input type="file" id="noticeFiles" multiple style="font-size:13px">
+        </div>
         <button class="btn-primary btn" id="noticePublish" style="width:100%">发布公告</button>
       </div>
       <div class="section-title" style="margin-top:24px">已发布公告</div>
-      <div id="noticeAdminList" style="max-width:640px"></div>
+      <div id="noticeAdminList"></div>
+    </div>
+
+    <!-- 主页布局（仅电教委员）：拖动排序 + 显隐开关 + 文字/链接块增删改 -->
+    <div class="tab-pane" id="pane-home" hidden>
+      <div class="section-title" style="margin-bottom:16px">主页布局</div>
+      <div class="panel wide">
+        <div class="alert info">
+          主页上的内容按这里的顺序从上往下排。<b>拖动左侧把手</b>可以调整先后顺序，关掉「显示」主页就不出现这一块。<br>
+          <b>内置块</b>（作业 / 值日生 / 公告 / 倒计时 / 学期进度 / 问候语）的内容是自动生成的，不能删、也不用填；<br>
+          <b>文字块</b>和<b>链接块</b>可以自由增删改。保存后主页即时生效（打开着主页的同学会自动刷新）。
+        </div>
+        <div id="hbMissing" hidden></div>
+        <div id="hbList" class="hb-list"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn btn-ghost" id="hbAddText" style="margin:0">＋ 添加文字块</button>
+          <button class="btn btn-ghost" id="hbAddLink" style="margin:0">＋ 添加链接块</button>
+        </div>
+        <button class="btn-primary btn" id="hbSave" style="width:100%;margin-top:14px">保存主页布局</button>
+        <div id="hbMsg" style="margin-top:12px"></div>
+
+      </div>
+    </div>
+
+    <!-- 天气（v2.34）：独立一个 tab，数据源无需密钥，城市由电教委员改 -->
+    <div class="tab-pane" id="pane-weather" hidden>
+      <div class="section-title" style="margin-bottom:16px">天气</div>
+      <div class="panel narrow" style="width:100%;max-width:640px">
+        <div id="weatherCfg" hidden>
+          <div class="alert info">
+            主页的「天气」块、还有「🌤️ 天气」详情页，数据都来自 <b>Open-Meteo</b>
+            （免费、不需要密钥），由服务器统一取数并缓存 10 分钟 —— 全班看的是同一份，
+            也不会因为谁刷得多就超限。<br>
+            城市写中文名即可（如「上海」），保存时服务器自动查坐标；名字查不到就只换名字、保留原坐标。
+          </div>
+          <div class="field" style="display:flex;align-items:center;gap:10px">
+            <input type="checkbox" id="wxEnabled" style="width:18px;height:18px">
+            <label for="wxEnabled" style="margin:0;font-size:15px;color:var(--text);font-weight:700">启用天气</label>
+          </div>
+          <div class="field">
+            <label>城市</label>
+            <input id="wxCity" maxlength="20" placeholder="如：上海">
+          </div>
+          <div style="font-size:12.5px;color:var(--muted);margin:-4px 0 6px" id="wxNow"></div>
+          <button class="btn-primary btn" id="wxSave" style="width:100%;margin-top:10px">保存天气设置</button>
+          <div id="wxMsg" style="margin-top:12px"></div>
+          <div class="alert info" style="margin-top:14px">
+            关掉之后：主页不再显示天气块，天气详情页会提示"功能已关闭"。
+            想在主页上隐藏但保留详情页？去「主页布局」把「天气」块的开关关掉即可。
+          </div>
+        </div>
+        <div id="weatherCfgDenied" class="alert" hidden>只有电教委员能改这里的设置。</div>
+      </div>
     </div>
 
     <!-- 倒计时设置 -->
@@ -103,14 +316,239 @@
       </div>
     </div>
 
+    <!-- 悄悄话举报 -->
+    <div class="tab-pane" id="pane-dm" hidden>
+      <div class="section-title" style="margin-bottom:16px">悄悄话举报</div>
+      <div class="alert info" style="margin-bottom:14px">
+        平时<b>任何人都看不到同学的悄悄话</b>（包括你）。只有当收件人点「举报」时，
+        被举报的那条消息和它所在的对话才会提交到这里。<br>
+        这里显示的是<b>真实姓名</b>，包括匿名会话的发件人 —— 追责就靠这个。
+      </div>
+      <div id="dmReportList"></div>
+    </div>
+
     <!-- 操作日志 -->
+    <!-- 假期 / 调休 -->
+    <div class="tab-pane" id="pane-holiday" hidden>
+      <div class="section-title" style="margin-bottom:16px">假期 / 调休</div>
+      <div class="panel wide">
+        <div class="alert info">
+          每行一条，格式 <code>日期 名称</code>。<br>
+          <b>放假日</b>：课程表显示「今天放假」，值日表也不排——直接写日期和名称即可。<br>
+          <b>调休上课日</b>：周末要来上课的日子。名称后加 <code>#work周几</code> 指明<b>补哪天的课</b>，
+          例如 <code>2026-10-11 调休上课 #work周三</code> —— 这天课程表和值日表都会按<b>周三</b>显示，
+          桌面客户端也会同步。<code>#work</code> 后面不写星期的话，就按那天的日历星期算。<br>
+          <b>填错了不影响别的功能</b>：漏填星期时课程表会提示「未设置补周几的课」，不会静默按错的一天显示。
+        </div>
+        <div class="field">
+          <label>假期列表（每行一条）</label>
+          <textarea id="holidayInput" rows="10" placeholder="2026-10-01 国庆节&#10;2026-10-11 调休上课 #work周三&#10;2026-10-12 调休上课 #work周四"></textarea>
+        </div>
+        <button class="btn btn-primary" id="holidaySave" style="width:100%">保存</button>
+        <div id="holidayMsg" style="margin-top:10px"></div>
+      </div>
+      <div class="panel wide">
+        <b style="font-size:15px">⚡ 自动同步（推荐，免去手动维护）</b>
+        <div class="alert info" style="margin-top:8px">法定节假日与调休（元旦/清明/五一/国庆等）来自国务院年度安排，可一键自动同步；寒暑假为上海市学年校历预设，一键导入后可手动微调。同步/导入按日期覆盖，自己加的其他日期不会被删。</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <div class="field" style="flex:1;min-width:150px;margin:0">
+            <label>同步法定节假日（年份）</label>
+            <select id="holidaySyncYear"></select>
+          </div>
+          <button class="btn btn-primary" id="holidaySyncBtn" style="flex:0 0 auto">🔄 同步法定节假日</button>
+          <div class="field" style="flex:1;min-width:150px;margin:0">
+            <label>导入寒暑假（上海校历预设）</label>
+            <select id="holidayPresetYear"></select>
+          </div>
+          <button class="btn btn-primary" id="holidayPresetBtn" style="flex:0 0 auto">📥 导入预设</button>
+        </div>
+        <div id="holidayToolMsg" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <!-- 每日推送 -->
+    <div class="tab-pane" id="pane-push" hidden>
+      <div class="section-title" style="margin-bottom:16px">每日推送</div>
+      <div class="panel wide">
+        <div class="alert info">每天定时把当天作业摘要推送到群机器人（企业微信/钉钉/飞书等），需填写其 Webhook 地址。
+          <br>格式：<b>企业微信</b> <code>https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx</code>（选 text）；<b>钉钉</b> <code>https://oapi.dingtalk.com/robot/send?access_token=xxx</code>（选 text）；<b>飞书</b> 选 feishu。</div>
+        <div class="alert" style="background:#fff8e6;border-color:#f1e3b0;color:#8a6d1f">
+          💡 <b>只能推送到企业微信 / 钉钉 / 飞书的应用内群聊</b>。个人微信群聊微信官方未开放机器人接口，无法直接自动推送；建议建一个企业微信班级群使用（手机装企业微信 App 即可，无需开通企业），或推送后手动转发到个人微信群。
+        </div>
+        <div class="field" style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" id="pushEnabled" style="width:auto">
+          <label style="margin:0;font-weight:400">启用每日推送</label>
+        </div>
+        <div class="field"><label>Webhook 地址</label><input id="pushUrl" placeholder="https://..."></div>
+        <div class="field"><label>推送时间（每天）</label><input id="pushTime" type="time" value="08:00"></div>
+        <div class="field">
+          <label>消息格式</label>
+          <select id="pushFormat">
+            <option value="text">text（企业微信 / 钉钉通用）</option>
+            <option value="markdown">markdown（企业微信 / 钉钉更美观）</option>
+            <option value="feishu">feishu（飞书机器人专用）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>请求方式</label>
+          <select id="pushMethod"><option value="POST">POST（推荐）</option><option value="GET">GET</option></select>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="pushSave" style="flex:1;margin:0">保存设置</button>
+          <button class="btn btn-ghost" id="pushTest" style="flex:0 0 auto;margin:0">发送测试</button>
+        </div>
+        <div id="pushMsg" style="margin-top:10px"></div>
+      </div>
+
+      <div class="section-title" style="margin:26px 0 16px">自动备份</div>
+      <div class="panel wide">
+        <div class="alert info">每天 0 点自动备份数据，保留最近 3 份，存放于服务器项目目录下 <code>backups/</code>。</div>
+        <div id="backupList" style="font-size:13px;color:var(--muted);margin-bottom:12px">加载中…</div>
+        <button class="btn btn-ghost" id="backupRun">立即备份一次</button>
+      </div>
+    </div>
+
+    <!-- AI 助手（仅超管） -->
+    <div class="tab-pane" id="pane-ai" hidden>
+      <div class="section-title" style="margin-bottom:16px">AI 助手（网页聊天）</div>
+      <div class="panel wide" id="aiCfgPanel">
+        <div class="alert info">两种模式二选一：<b>AstrBot</b> = 直连你已部署的 AstrBot（要求 v4.18.0+，在 WebUI「设置」里创建 API Key，勾选 <code>chat</code> 权限）；<b>OpenAI 兼容</b> = 任意兼容接口（智谱 / DeepSeek / 通义 / one-api 等）。密钥保存后不再回显（留空即保留原值）。</div>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="aiEnabled" style="width:auto"> 启用 AI 助手（全员可用，按账号限次）</label>
+        </div>
+        <div class="field"><label>模式</label>
+          <select id="aiMode">
+            <option value="astrbot">AstrBot（已有机器人方案）</option>
+            <option value="openai">OpenAI 兼容接口</option>
+          </select>
+        </div>
+        <div id="aiAstrbotBox">
+          <div class="field"><label>AstrBot 地址（如 http://127.0.0.1:6185）</label><input id="aiAstrbotUrl" placeholder="http://127.0.0.1:6185"></div>
+          <div class="field"><label>AstrBot API Key（abk_ 开头）</label><input id="aiAstrbotKey" type="password" placeholder="abk_xxx（留空 = 保留已保存的 Key）"></div>
+        </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <span>模型（一个卡片 = 一个服务商）</span>
+            <button type="button" class="btn btn-ghost" id="modelAddBtn" style="margin:0;padding:5px 14px;font-size:13px">＋ 添加模型</button>
+          </label>
+          <div id="modelCards" class="model-cards"></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px">
+            <b>接口地址、API Key、模型 ID 全写在卡片里</b>。不同厂商的接口地址不一样
+            （DeepSeek 是 api.deepseek.com，智谱是 open.bigmodel.cn），所以地址必须跟着卡片走。<br>
+            左边圆圈选中的那张是<b>默认模型</b>：同学没手动切换时就用它；一张都没加时 AI 不可用。<br>
+            同学在 AI 助手页面能看到下拉框自己选。<b>只有卡片里列出的模型能被使用</b> —— 同学改前端也指定不了别的。<br>
+            卡片里的 API Key 留空 = 沿用已保存的（不会因为改个名字就丢）。<br>
+            每张卡片的「测试」按钮测的是<b>当前填写的内容</b>，不用先保存。
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border);margin:18px 0 4px"></div>
+        <div style="font-weight:800;font-size:14px;margin:6px 0 12px;color:var(--primary)">⚙️ 设置</div>
+
+        <div class="field">
+          <label>助手名称 <span style="font-weight:400;color:var(--muted);font-size:12px">留空则按模式自动显示"OpenAI 兼容"或"AstrBot"</span></label>
+          <input id="aiName" maxlength="20" placeholder="如：班级小助手 / DeepSeek">
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">这个名字会显示在 AI 助手页面的标题和"已启用"后面。</div>
+        </div>
+        <div class="field"><label>系统提示词（OpenAI 兼容模式生效；设定人设如"你是一个高中学习助手"）</label>
+          <textarea id="aiSystemPrompt" rows="3" maxlength="2000" placeholder="你是一名耐心的高中学习助手，用中文简洁回答，鼓励独立思考，不直接给完整作业答案。"></textarea>
+        </div>
+
+        <div class="field"><label>每人每天次数上限（0 = 不限）</label><input id="aiDailyLimit" type="number" min="0" max="999" placeholder="20"></div>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="aiContext" style="width:auto"> 让 AI 了解班级信息</label>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">开启后，AI 能回答"今天有什么作业""班级有什么通知""今天谁值日"这类与网站内容相关的问题。<b>班级公告和倒计时始终全量提供</b>。</div>
+        </div>
+        <div class="field">
+          <label>作业回溯范围</label>
+          <select id="aiCtxDays">
+            <option value="7">最近 7 天（默认，最省）</option>
+            <option value="30">最近 1 个月</option>
+            <option value="90">最近 3 个月</option>
+            <option value="180">最近半年</option>
+            <option value="365">最近一年</option>
+          </select>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">
+            范围越大，每次提问带上去的内容越多，<b>AI 服务的费用和响应时间都会上升</b>。
+            最近 7 天给完整内容，更早的只列有作业的日期并压缩；没有作业的日子不计入。
+            实际会发出去多少内容，可以点下面的「预览」看。
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="aiSave" style="flex:1">保存配置</button>
+          <button class="btn btn-ghost" id="aiTest" style="flex:1">🔗 测试连通</button>
+        </div>
+        <div id="aiMsg" style="margin-top:10px"></div>
+      </div>
+
+      <div class="panel wide">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <b style="font-size:15px">🔍 AI 看到的内容</b>
+          <button class="btn btn-ghost" id="aiCtxBtn" style="margin:0">预览</button>
+        </div>
+        <div class="alert info">这里显示每次提问时<b>实际发给 AI 的班级数据</b>。如果 AI 答不出作业/通知，先点「预览」看数据在不在，便于定位问题。</div>
+        <div id="aiCtxMsg" style="margin-top:10px"></div>
+        <pre id="aiCtxBox" hidden style="white-space:pre-wrap;word-break:break-word;background:rgba(127,140,170,.08);border:1px solid var(--border);border-radius:10px;padding:14px;font-size:12.5px;line-height:1.6;max-height:420px;overflow:auto;margin:10px 0 0"></pre>
+      </div>
+
+      <div class="panel wide">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <b style="font-size:15px">📊 用量统计</b>
+          <button class="btn btn-ghost" id="aiStatsRefresh" style="margin:0">刷新</button>
+        </div>
+        <div class="alert info">
+          统计全班使用 AI 的次数与用量，累计数据不随每日限流重置。<br>
+          <b>token 能拿到就算精确值</b>：OpenAI 兼容模式的上游会在回复末尾返回真实 token 用量，这里会照实显示，并注明有多少次拿到了精确值。<br>
+          <b>拿不到就只记字数</b>：AstrBot 走的是它自己的 agent 循环，真实消耗还包含系统提示、工具定义、多轮往返，这些在 AstrBot 内部，本站看不到。此时不猜 token，只给字数 —— 与其给个偏小的数字，不如给个准的。<br>
+          「输入字数」含随提问一起发给 AI 的班级实时数据（作业、课表等），所以会比同学实际打的字多。
+        </div>
+        <div id="aiStatsBox" style="margin-top:12px">加载中…</div>
+      </div>
+
+      <div class="panel wide">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <b style="font-size:15px">🧹 AstrBot 会话清理</b>
+          <button class="btn btn-ghost" id="asListBtn" style="margin:0">检查</button>
+        </div>
+        <div class="alert info">
+          AstrBot 会给每个会话建一条永久记录，不会自动过期清理。旧版本每个同学每次"会话失效"都会新建一条，越攒越多。<br>
+          现在的版本每个同学固定用一个会话，<b>不会再新增</b>；这里可以把历史遗留的废会话删掉。<br>
+          <b>只会清理本站创建（<code>memoapp-</code> 开头）、且当前没有人在用的会话</b>，AstrBot 里其它来源的会话一律不碰。
+        </div>
+        <div id="asBox" style="margin-top:12px"></div>
+      </div>
+    </div>
+
     <div class="tab-pane" id="pane-logs" hidden>
-      <div class="section-title">操作日志</div>
-      <div style="overflow:auto">
+      <div class="section-title-row">
+        <div class="section-title">操作日志</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost" id="rawLogBtn" hidden style="margin:0">🖥 原版日志</button>
+          <button class="btn btn-ghost" id="logDownloadBtn" hidden style="margin:0">📥 下载日志</button>
+        </div>
+      </div>
+      <!-- 非电教委员提示（管理员=权限不足 / 班主任=维护中） -->
+      <div id="logPermBox" hidden></div>
+      <!-- 中文表格视图（仅电教委员） -->
+      <div style="overflow:auto" id="logCnBox" hidden>
         <table class="table">
-          <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th></tr></thead>
+          <thead><tr><th>时间</th><th>操作人</th><th>操作</th><th>对象</th><th>详情</th></tr></thead>
           <tbody id="logTbody"></tbody>
         </table>
+      </div>
+      <!-- 原版日志：终端视图（仅电教委员，系统 access.log） -->
+      <div id="logRawBox" hidden>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+          <span style="font-weight:700;font-size:14px">🌐 系统访问日志（access.log）</span>
+          <span style="flex:1"></span>
+          <button class="btn btn-ghost" id="sysPathBtn" style="margin:0">⚙ 日志路径</button>
+        </div>
+        <div class="terminal">
+          <div class="term-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+          </div>
+          <div class="term-body" id="rawLogTerm" style="text-align:left !important"></div>
+        </div>
       </div>
     </div>
   </main>
@@ -145,6 +583,10 @@
       <div class="modal-body">
         <div class="field"><label>用户</label><input id="roleUser" readonly></div>
         <div class="field"><label>职位（决定角色等级）</label><select id="rolePosition"></select></div>
+        <div class="field">
+          <label>第二职位（可选；权限取两个职位的并集，名额各占一个）</label>
+          <select id="rolePosition2"></select>
+        </div>
         <div class="alert info" id="roleInfo"></div>
         <div id="roleErr"></div>
       </div>
@@ -180,7 +622,8 @@
     <div></div>
   </footer>
 
-  <script src="/js/common.js"></script>
-  <script src="/js/admin.js"></script>
+  <script src="/js/common.js?v=v2.37"></script>
+  <script src="/js/admin.js?v=v2.37"></script>
+  <script src="/js/nav.js?v=v2.37"></script>
 </body>
 </html>

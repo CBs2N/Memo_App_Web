@@ -8,7 +8,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="theme-color" content="#5b7cfa">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
   <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
 <body>
@@ -22,18 +22,111 @@
   <main class="main">
     <div id="permMsg" hidden></div>
     <div class="panel narrow" id="mePanel" hidden>
-      <!-- 账号信息 -->
-      <div class="me-card">
-        <div class="me-avatar" id="meAvatar">?</div>
-        <div>
-          <div class="me-name" id="meName">—</div>
-          <div class="me-meta" id="meMeta">账号：—</div>
-          <div class="me-meta" id="meRole">—</div>
+      <!-- v2.34：宽屏（电脑 / iPad 横屏）下这里会变成两列卡片，先左右再上下；
+           手机和竖屏仍是一列（CSS 在 style.css 的 .me-grid-2 里） -->
+      <div class="me-grid-2">
+      <section class="me-sec">
+        <!-- 账号信息 -->
+        <div class="me-card">
+          <div class="me-avatar" id="meAvatar">?</div>
+          <div>
+            <div class="me-name" id="meName">—</div>
+            <div class="me-meta" id="meMeta">账号：—</div>
+            <div class="me-meta" id="meRole">—</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="me-sec">
+      <!-- 昵称 -->
+      <div class="section-title" style="margin:0 0 12px">昵称</div>
+      <div class="alert info">
+        昵称是个<b>可选的化名</b>。填了并打开下面的开关后，对应的地方就显示昵称、不显示真名；
+        开关没打开的场合仍然是真名。<b>匿名的发言不受昵称影响</b>，仍然是完全匿名的。
+      </div>
+      <div class="field">
+        <label>你的昵称（1~20 字，留空表示不用昵称）</label>
+        <input id="nicknameInput" maxlength="20" placeholder="比如：小四">
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.6;margin:10px 0">
+        <input type="checkbox" id="nickWall" style="width:auto;margin-top:3px">
+        <span>在<b>留言墙</b>用昵称<div style="font-size:12px;color:var(--muted)">你在留言墙发的实名留言会显示昵称；匿名留言不受影响</div></span>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.6;margin:10px 0">
+        <input type="checkbox" id="nickDM" style="width:auto;margin-top:3px">
+        <span>在<b>悄悄话</b>里用昵称<div style="font-size:12px;color:var(--muted)">别人在会话列表和聊天里看到的是你的昵称</div></span>
+      </label>
+      <button class="btn-primary btn" id="saveNickBtn" style="width:100%">保存昵称</button>
+      <div id="nickMsg"></div>
+      </section>
+
+      <section class="me-sec">
+      <!-- 个人签名 -->
+      <div class="section-title" style="margin:0 0 12px">个人签名</div>
+      <div class="alert info">
+        一句话介绍自己（最长 30 字）。<b>好友点开你的资料卡时能看到</b>。
+        下面两个开关决定别人能不能看到 —— <b>关掉就等于不公开</b>，只有你自己看得到。
+      </div>
+      <div class="field">
+        <label>签名（留空表示不写）</label>
+        <input id="signatureInput" maxlength="30" placeholder="比如：热爱数学，也热爱摸鱼">
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.6;margin:10px 0">
+        <input type="checkbox" id="showSignature" style="width:auto;margin-top:3px">
+        <span>让好友看到我的<b>签名</b><div style="font-size:12px;color:var(--muted)">关掉后，别人点开你的资料卡看不到签名（自己仍然看得到）</div></span>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.6;margin:10px 0">
+        <input type="checkbox" id="showBirthday" style="width:auto;margin-top:3px">
+        <span>让好友看到我的<b>生日</b><div style="font-size:12px;color:var(--muted)">关掉后资料卡里不显示生日；<b>生日当天的生日看板不受影响</b>，那天照样会祝贺你</div></span>
+      </label>
+      <button class="btn-primary btn" id="saveSignBtn" style="width:100%">保存签名与显示设置</button>
+      <div id="signMsg"></div>
+      </section>
+
+      <section class="me-sec">
+      <!-- 生日 -->
+      <div class="section-title" style="margin:0 0 12px">生日</div>
+      <div class="alert info">
+        填了之后，<b>生日当天主页上会显示「今天是你的生日」，同学们可以在下面接龙送祝福</b>。<br>
+        <b>不想公开就留空</b> —— 留空时任何地方都不会出现你的生日。<br>
+        只保存<b>月和日</b>，不保存年份（所以别人看不到你多大）。
+      </div>
+      <div class="field">
+        <label>你的生日（月 / 日）</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="bdMonth" style="flex:1"><option value="">不设置</option></select>
+          <span style="color:var(--muted)">月</span>
+          <select id="bdDay" style="flex:1"></select>
+          <span style="color:var(--muted)">日</span>
         </div>
       </div>
+      <button class="btn-primary btn" id="saveBdBtn" style="width:100%">保存生日</button>
+      <button class="btn-ghost btn" id="clearBdBtn" style="width:100%;margin-top:8px">清除（不显示生日）</button>
+      <div id="bdSaveMsg"></div>
+      </section>
 
+      <section class="me-sec">
+      <!-- 性别（活动接龙用） -->
+      <div class="section-title" style="margin:0 0 12px">性别</div>
+      <div class="alert info">
+        只用于<b>活动接龙</b>的「仅限男生 / 仅限女生」判断，其他任何地方都不显示。
+        填了才能参加限性别的活动。
+      </div>
+      <div class="field">
+        <label>你的性别</label>
+        <select id="genderSel">
+          <option value="">不设置</option>
+          <option value="male">男</option>
+          <option value="female">女</option>
+        </select>
+      </div>
+      <button class="btn-primary btn" id="saveGenderBtn" style="width:100%">保存</button>
+      <div id="genderMsg"></div>
+      </section>
+
+      <section class="me-sec">
       <!-- 修改账号 -->
-      <div class="alert info" style="margin-top:18px">账号是登录用的，可自行修改；姓名是真实姓名，不可修改。改账号后需用新账号重新登录，其他设备将下线。</div>
+      <div class="alert info">账号是登录用的，可自行修改；姓名是真实姓名，不可修改。改账号后需用新账号重新登录，其他设备将下线。</div>
       <div class="section-title" style="margin:6px 0 12px">修改登录账号</div>
       <div class="field">
         <label>当前账号</label>
@@ -45,9 +138,9 @@
       </div>
       <button class="btn-primary btn" id="saveNameBtn" style="width:100%">保存新账号</button>
       <div id="nameMsg"></div>
+      </section>
 
-      <div style="height:1px;background:var(--border);margin:22px 0"></div>
-
+      <section class="me-sec">
       <!-- 修改密码 -->
       <div class="section-title" style="margin:0 0 12px">修改密码</div>
       <div class="field"><label>原密码</label><input id="oldPwd" type="password" autocomplete="current-password"></div>
@@ -55,6 +148,8 @@
       <div class="field"><label>确认新密码</label><input id="newPwd2" type="password" autocomplete="new-password"></div>
       <button class="btn-primary btn" id="savePwdBtn" style="width:100%">确认修改</button>
       <div id="pwdMsg"></div>
+      </section>
+      </div>
     </div>
   </main>
 
@@ -64,7 +159,8 @@
     <div></div>
   </footer>
 
-  <script src="/js/common.js"></script>
-  <script src="/js/me.js"></script>
+  <script src="/js/common.js?v=v2.37"></script>
+  <script src="/js/me.js?v=v2.37"></script>
+  <script src="/js/nav.js?v=v2.37"></script>
 </body>
 </html>

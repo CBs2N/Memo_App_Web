@@ -11,8 +11,56 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="备忘录">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=v2.37">
   <script>try{if(localStorage.getItem('cb2n-theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <!-- 本页新增的样式写在这里（不动公共 style.css，避免跟别人改的那份冲突） -->
+  <style>
+    /* ===== 打勾待同步提示条：断网时打勾没传上去，明确说出来并提供手动重试 ===== */
+    .sync-tip {
+      margin: 0 0 14px; padding: 9px 16px; border-radius: 12px; cursor: pointer;
+      background: #fff4d6; border: 1px solid #ecd98a; color: #8a6d1f;
+      font-size: 13px; font-weight: 600; text-align: center;
+    }
+    .sync-tip:hover { filter: brightness(.97); }
+    .sync-tip[hidden] { display: none; }
+    html[data-theme="dark"] .sync-tip { background: #3a2f14; border-color: #6b551f; color: #ffd77a; }
+
+    /* ===== 全部完成恭喜弹窗（需求 #17）：遮罩负责关、彩带用 canvas 自己画 ===== */
+    .congrats-wrap {
+      position: fixed; inset: 0; z-index: 500; padding: 20px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(23, 30, 46, .42); animation: congratsFade .22s ease both;
+    }
+    .congrats-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      pointer-events: none;   /* 彩带不能挡住底下的按钮 */
+    }
+    .congrats-card {
+      position: relative; z-index: 1; width: min(400px, 100%); text-align: center;
+      background: var(--card); border-radius: 22px; padding: 30px 26px 22px;
+      box-shadow: 0 24px 70px rgba(20, 30, 60, .3);
+      animation: congratsPop .42s cubic-bezier(.2, .9, .3, 1.3) both;
+    }
+    .congrats-emoji { font-size: 46px; line-height: 1.1; animation: congratsBounce 1.1s ease-in-out infinite; }
+    .congrats-title { font-size: 21px; font-weight: 800; margin: 8px 0 6px; }
+    .congrats-sub { font-size: 13.5px; color: var(--muted); line-height: 1.7; margin-bottom: 10px; }
+    /* 长作业提醒：不拦着祝贺，只在下面提一句（见 app.js todayProgress） */
+    .congrats-long {
+      font-size: 12.5px; line-height: 1.6; color: #a8700f; text-align: left;
+      background: #fff8e8; border: 1px solid #f2dfae; border-radius: 10px;
+      padding: 9px 12px; margin: 0 0 16px;
+    }
+    html[data-theme="dark"] .congrats-long { background: #3a2c14; border-color: #6b551f; color: #ffc971; }
+    @keyframes congratsFade { from { opacity: 0 } to { opacity: 1 } }
+    @keyframes congratsPop { from { transform: scale(.72) translateY(18px); opacity: 0 } to { transform: none; opacity: 1 } }
+    @keyframes congratsBounce { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-7px) } }
+    @media (prefers-reduced-motion: reduce) {
+      .congrats-card, .congrats-emoji, .congrats-wrap { animation: none; }
+    }
+
+    /* ===== 长作业编辑态：内容框沿用 .item-content 的手感，只补一点间距 ===== */
+    .lh-item .lh-edit { font-size: 14.5px; min-height: 22px; }
+  </style>
 </head>
 <body>
   <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
@@ -52,19 +100,31 @@
     <!-- 今日默认显示提示条 + 管理入口 -->
     <div class="ov-row">
       <div class="override-tip" id="overrideTip" hidden></div>
-      <button class="btn-ghost btn" id="ovManageBtn" hidden>📌 今日默认显示</button>
+      <button class="btn-ghost btn" id="ovManageBtn" hidden>📌 默认显示设置</button>
     </div>
 
-    <!-- 今日默认显示管理面板 -->
-    <div class="panel" id="ovPanel" hidden style="margin:0 auto 18px;max-width:560px">
+    <!-- 打勾待同步提示条（断网打勾时出现，点一下重试） -->
+    <div class="sync-tip" id="syncTip" hidden></div>
+
+    <!-- 默认显示管理面板（v2.34：可以一次设连续几天） -->
+    <div class="panel wide" id="ovPanel" hidden>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-        <b>📌 今日默认显示管理</b>
+        <b>📌 默认显示管理</b>
         <button class="modal-close" id="ovClose" title="关闭">×</button>
       </div>
-      <div class="alert info">设置<b>今天</b>打开网站时默认显示的备忘录日期（仅限今天，第 2 天自动恢复默认规则）。适合提前把某天作业准备好、或临时指定全班看某天内容。</div>
-      <div class="field"><label>今天默认显示的日期</label><input type="date" id="ovDate"></div>
+      <div class="alert info">
+        设置<b>从今天起连续几天</b>打开网站时默认显示的备忘录日期。<br>
+        放长假最有用：<b>一次设 7 天</b>，假期里每天打开都显示同一天的作业，不用每天早上来设一次；
+        过期后自动恢复默认规则（8 点前昨天 / 8 点后今天）。
+      </div>
+      <div class="field"><label>默认显示的日期（要给大家看的那天）</label><input type="date" id="ovDate"></div>
+      <div class="field">
+        <label>生效天数（含今天；1 = 只今天）</label>
+        <input type="number" id="ovDays" min="1" max="60" value="1">
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);margin:-4px 0 10px" id="ovRangePreview"></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-primary" id="ovSave" style="flex:1">设为今日默认</button>
+        <button class="btn btn-primary" id="ovSave" style="flex:1">保存默认显示</button>
         <button class="btn btn-ghost" id="ovClear" style="flex:1">清除（恢复默认）</button>
       </div>
       <div id="ovMsg" style="margin-top:10px"></div>
@@ -76,6 +136,22 @@
     <!-- 更新提示横幅 -->
     <div class="update-banner" id="updateBanner" hidden></div>
   </main>
+
+  <!-- 长作业管理浮层（管理员及以上；从学科详情内打开）
+       刻意放在 <main> 之外、与模态同级：<main> 有自己的层叠上下文，
+       放在里面的话 z-index 再高也盖不过 <main> 之外的模态。 -->
+  <div class="panel wide float" id="longHwPanel" hidden>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <b>➕ 添加长作业</b>
+      <button class="modal-close" id="longHwClose" title="关闭">×</button>
+    </div>
+    <div class="alert info">长作业会显示在<b>对应学科的作业详情</b>中，直到截止日（含当天），次日自动不再显示。</div>
+    <div class="field"><label>学科</label><select id="lhSubject"></select></div>
+    <div class="field"><label>作业内容（纯文本）</label><textarea id="lhContent" rows="3" maxlength="500" placeholder="如：完成研究报告，开学后上交"></textarea></div>
+    <div class="field"><label>截止日期（当天仍显示）</label><input type="date" id="lhDue"></div>
+    <button class="btn btn-primary" id="lhSave" style="width:100%">保存长作业</button>
+    <div id="lhMsg" style="margin-top:10px"></div>
+  </div>
 
   <!-- 底部 -->
   <footer class="footer">
@@ -109,33 +185,65 @@
           <input type="color" id="hlPicker" title="自定义高亮" style="width:30px;height:24px;border:none;background:none;">
         </div>
         <div class="tool-divider"></div>
-        <div class="group">
-          <label>序号</label>
-          <button class="sn-btn" data-sn="1. ">1.</button>
-          <button class="sn-btn" data-sn="2. ">2.</button>
-          <button class="sn-btn" data-sn="3. ">3.</button>
-          <button class="sn-btn" data-sn="4. ">4.</button>
-          <button class="sn-btn" data-sn="5. ">5.</button>
+        <div class="group" style="gap:6px">
+          <button class="btn btn-ghost" id="addItemBtn" type="button" style="padding:6px 14px;font-size:13px">＋ 新增作业</button>
+          <button class="btn btn-ghost" id="attAddBtn" type="button" style="padding:6px 14px;font-size:13px" title="上传图片（≤10MB）或文档/压缩包（≤100MB），默认保留 3 天">📎 附件</button>
+          <input type="file" id="attFile" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.zip,.7z,.rar" hidden>
         </div>
       </div>
 
       <div class="modal-body" id="modalBody">
         <div class="memo-view" id="memoView"></div>
+        <!-- 当天作业的卡片列表（编辑态）。刻意排在长作业之前：
+             当天作业是"今天要做的事"，长作业是长期挂着的，放前面更符合阅读顺序，
+             也避免新加的卡片出现在长作业下面让人以为没加上。 -->
+        <div class="memo-items" id="memoItems" hidden>
+          <div id="itemList"></div>
+          <div class="item-count" id="itemCount"></div>
+        </div>
+        <!-- 长作业（本学科的长期作业，截止前每天显示） -->
+        <div id="longHwBox" hidden>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px">
+            <div style="font-size:13px;font-weight:700;color:var(--muted)">📌 本学科长作业</div>
+            <button class="btn btn-ghost" id="lhAdd2" type="button" style="padding:3px 10px;font-size:12px" hidden>＋长作业</button>
+          </div>
+          <div id="longHwList" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+        <!-- 附件：管理员可上传，全员可看 -->
+        <div id="attBox" style="margin-top:14px" hidden>
+          <div style="font-size:13px;font-weight:700;color:var(--muted);margin-bottom:8px">📎 附件</div>
+          <div id="attList" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+        </div>
+      </div>
+
+      <!-- 历史版本（撤销编辑） -->
+      <div id="histPanel" hidden style="padding:0 24px 12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <b style="font-size:14px">🕘 历史版本（点「恢复」可回滚）</b>
+          <button class="modal-close" id="histClose" title="关闭">×</button>
+        </div>
+        <div id="histList" style="max-height:240px;overflow:auto"></div>
       </div>
 
       <div class="modal-foot">
         <div class="modal-meta" id="modalMeta">最近编辑：—</div>
         <div class="modal-actions">
-          <button class="btn" id="editBtn">编辑</button>
-          <button class="btn btn-primary" id="saveBtn" hidden>保存</button>
+          <!-- 查看态：复制 + 编辑 -->
+          <button class="btn-ghost btn" id="copyBtn" title="复制本页作业为纯文本">📋 复制</button>
+          <button class="btn" id="editBtn">✏️ 编辑</button>
+          <!-- 编辑态：历史 + 保存 + 取消 -->
+          <button class="btn-ghost btn" id="histBtn" hidden title="查看/恢复历史版本">🕘 历史</button>
+          <button class="btn btn-primary" id="saveBtn" hidden>💾 保存</button>
           <button class="btn-ghost btn" id="cancelBtn" hidden>取消</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="/js/common.js"></script>
-  <script src="/js/sync.js"></script>
-  <script src="/js/app.js"></script>
+  <script src="/js/common.js?v=v2.37"></script>
+  <script src="/js/richtext.js?v=v2.37"></script>
+  <script src="/js/sync.js?v=v2.37"></script>
+  <script src="/js/app.js?v=v2.37"></script>
+  <script src="/js/nav.js?v=v2.37"></script>
 </body>
 </html>
