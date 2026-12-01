@@ -1,8 +1,5 @@
 > ## ⚠️ 本项目已经重构
->
-> 本仓库保存的是**旧版（v2.x，原生 HTML/CSS/JS + Node.js）**的最终源码，仅作历史归档。
-> 项目已用 Vue 3 + Rust + Tauri 重构，新版本仓库：`ClassMemo-Next`（见 GitHub 账号 `CBs2N`）。
-> 新版支持 Web / Windows 桌面端 / Android 三端，带自动更新、性能优化与更完整的权限体系。
+> 本仓库为旧版（v2.x）归档。新版请见 [ClassMemo-Next](https://github.com/CBs2N/ClassMemo-Next)。
 
 # 📝 Class Memo — 班级备忘录（旧版归档）
 
@@ -91,4 +88,4 @@ npm start
 
 AGPL-3.0。详见 [LICENSE](LICENSE)。
 
-> 本仓库为历史归档，不再接受新功能开发。请前往重构版仓库获取持续维护的版本。
+> 本仓库不再接受新功能开发，持续维护版本见 [ClassMemo-Next](https://github.com/CBs2N/ClassMemo-Next)。
